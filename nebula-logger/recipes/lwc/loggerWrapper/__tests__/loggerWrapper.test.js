@@ -1,15 +1,9 @@
 import { logMessage } from '../loggerWrapper';
 import { getLogger } from 'c/logger';
 
-jest.mock(
-  'c/logger',
-  () => ({
-    getLogger: jest.fn()
-  }),
-  {
-    virtual: true
-  }
-);
+jest.mock('c/logger', () => ({
+  getLogger: jest.fn()
+}));
 
 describe('loggerWrapper', () => {
   let mockLogger;
