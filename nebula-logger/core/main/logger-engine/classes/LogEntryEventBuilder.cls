@@ -604,16 +604,18 @@ global with sharing class LogEntryEventBuilder {
     }
 
     TextFieldValueCleaner textCleaner = new TextFieldValueCleaner(this.userSettings, Schema.LogEntryEvent__e.HttpRequestBody__c, request.getBody());
+    String endpoint = request.getEndpoint();
+    if (this.userSettings.IsDataMaskingEnabled__c) {
+      // Match the full endpoint before either field's length limit can cut a sensitive value in two.
+      endpoint = new DataMasker().mask(endpoint);
+    }
 
     this.logEntryEvent.HttpRequestBody__c = textCleaner.textValue;
     this.logEntryEvent.HttpRequestBodyMasked__c = textCleaner.wasMasked;
     this.logEntryEvent.HttpRequestBodyTruncated__c = textCleaner.wasTruncated;
     this.logEntryEvent.HttpRequestCompressed__c = request.getCompressed();
-    this.logEntryEvent.HttpRequestEndpoint__c = LoggerDataStore.truncateFieldValue(Schema.LogEntryEvent__e.HttpRequestEndpoint__c, request.getEndpoint());
-    this.logEntryEvent.HttpRequestEndpointAddress__c = LoggerDataStore.truncateFieldValue(
-      Schema.LogEntryEvent__e.HttpRequestEndpointAddress__c,
-      request.getEndpoint()
-    );
+    this.logEntryEvent.HttpRequestEndpoint__c = LoggerDataStore.truncateFieldValue(Schema.LogEntryEvent__e.HttpRequestEndpoint__c, endpoint);
+    this.logEntryEvent.HttpRequestEndpointAddress__c = LoggerDataStore.truncateFieldValue(Schema.LogEntryEvent__e.HttpRequestEndpointAddress__c, endpoint);
     this.logEntryEvent.HttpRequestHeaderKeys__c = LoggerDataStore.truncateFieldValue(
       Schema.LogEntryEvent__e.HttpRequestHeaderKeys__c,
       formattedHeaderKeysString
