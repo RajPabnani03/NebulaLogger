@@ -6,6 +6,60 @@
 @SuppressWarnings('PMD.ApexDoc, PMD.MethodNamingConventions')
 @IsTest(IsParallel=true)
 private class SlackLoggerPlugin_Tests {
+  private static final String DEFAULT_ENDPOINT = 'https://example.com/default';
+  private static final String SANDBOX_ENDPOINT = 'callout:SandboxSlack';
+
+  @IsTest
+  static void it_should_detect_whether_the_running_org_is_a_sandbox() {
+    Boolean currentOrgIsSandbox = [SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox;
+    String expectedEndpoint = currentOrgIsSandbox ? SANDBOX_ENDPOINT : DEFAULT_ENDPOINT;
+    System.Assert.areEqual(expectedEndpoint, sendMockNotification(null, SANDBOX_ENDPOINT).getEndpoint());
+  }
+
+  @IsTest
+  static void it_should_send_to_the_sandbox_endpoint_in_a_sandbox() {
+    System.Assert.areEqual(SANDBOX_ENDPOINT, sendMockNotification(true, SANDBOX_ENDPOINT).getEndpoint());
+  }
+
+  @IsTest
+  static void it_should_send_to_the_default_endpoint_in_production() {
+    System.Assert.areEqual(DEFAULT_ENDPOINT, sendMockNotification(false, SANDBOX_ENDPOINT).getEndpoint());
+  }
+
+  @IsTest
+  static void it_should_send_to_the_default_endpoint_when_the_sandbox_override_is_blank() {
+    System.Assert.areEqual(DEFAULT_ENDPOINT, sendMockNotification(true, '   ').getEndpoint());
+  }
+
+  @IsTest
+  static void it_should_flag_only_sandbox_logs_when_only_the_sandbox_endpoint_is_configured() {
+    LoggerPlugin__mdt configuration = mockConfigurations(System.LoggingLevel.ERROR, null, SANDBOX_ENDPOINT);
+    List<Log__c> logs = insertLogAndLogEntry(System.LoggingLevel.ERROR, false);
+    LoggerTriggerableContext context = mockContext(System.TriggerOperation.BEFORE_UPDATE, logs);
+    SlackLoggerPlugin plugin = new SlackLoggerPlugin();
+
+    SlackLoggerPlugin.isSandbox = false;
+    plugin.execute(configuration, context);
+    System.Assert.isFalse(logs.get(0).SendSlackNotification__c);
+
+    SlackLoggerPlugin.isSandbox = true;
+    plugin.execute(configuration, context);
+    System.Assert.isTrue(logs.get(0).SendSlackNotification__c);
+  }
+
+  @IsTest
+  static void it_should_skip_a_queued_notification_if_the_endpoint_has_been_cleared() {
+    mockConfigurations(System.LoggingLevel.ERROR, null, null);
+    List<Log__c> logs = insertLogAndLogEntry(System.LoggingLevel.ERROR, true);
+    LoggerMockDataCreator.MockHttpCallout calloutMock = LoggerMockDataCreator.createHttpCallout().setStatusCode(200);
+    System.Test.setMock(System.HttpCalloutMock.class, calloutMock);
+
+    new SlackLoggerPlugin(logs).execute(null);
+
+    System.Assert.isNull(calloutMock.request);
+    System.Assert.isNull(queryLogs(System.LoggingLevel.ERROR).get(0).SlackNotificationDate__c);
+  }
+
   @IsTest
   static void it_should_not_flag_log_to_send_slack_notification_when_logging_level_is_not_met() {
     System.LoggingLevel logEntryLoggingLevel = System.LoggingLevel.WARN;
@@ -192,12 +246,28 @@ private class SlackLoggerPlugin_Tests {
     System.Assert.areEqual(SlackLoggerPlugin.NOTIFICATION_COLOR_GREEN, slackNotification.attachments.get(0).color);
   }
 
+  private static System.HttpRequest sendMockNotification(Boolean isSandbox, String sandboxEndpoint) {
+    mockConfigurations(System.LoggingLevel.ERROR, DEFAULT_ENDPOINT, sandboxEndpoint);
+    SlackLoggerPlugin.isSandbox = isSandbox;
+    List<Log__c> logs = insertLogAndLogEntry(System.LoggingLevel.ERROR, true);
+    LoggerMockDataCreator.MockHttpCallout calloutMock = LoggerMockDataCreator.createHttpCallout().setStatusCode(200);
+    System.Test.setMock(System.HttpCalloutMock.class, calloutMock);
+
+    System.Test.startTest();
+    new SlackLoggerPlugin(logs).execute(null);
+    System.Test.stopTest();
+
+    return calloutMock.request;
+  }
+
   private static LoggerPlugin__mdt mockConfigurations(System.LoggingLevel notificationLoggingLevel) {
-    String mockEndpoint = 'https://fake.slack.com/';
-    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'SlackEndpoint', Value__c = mockEndpoint));
+    return mockConfigurations(notificationLoggingLevel, DEFAULT_ENDPOINT, null);
+  }
+
+  private static LoggerPlugin__mdt mockConfigurations(System.LoggingLevel notificationLoggingLevel, String defaultEndpoint, String sandboxEndpoint) {
+    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'SlackEndpoint', Value__c = defaultEndpoint));
+    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'SlackSandboxEndpoint', Value__c = sandboxEndpoint));
     LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'SlackNotificationLoggingLevel', Value__c = notificationLoggingLevel.name()));
-    System.Assert.areEqual(mockEndpoint, LoggerParameter.getString('SlackEndpoint', null));
-    System.Assert.areEqual(mockEndpoint, SlackLoggerPlugin.ENDPOINT);
     System.Assert.areEqual(notificationLoggingLevel.name(), LoggerParameter.getString('SlackNotificationLoggingLevel', null));
     System.Assert.areEqual(notificationLoggingLevel, SlackLoggerPlugin.NOTIFICATION_LOGGING_LEVEL);
 
@@ -231,6 +301,7 @@ private class SlackLoggerPlugin_Tests {
   }
 
   private static SlackLoggerPlugin.NotificationDto validateSlackNotification(LoggerMockDataCreator.MockHttpCallout calloutMock, Log__c log) {
+    System.Assert.areEqual(DEFAULT_ENDPOINT, calloutMock.request.getEndpoint());
     // 'Short' is a reserved word in Apex, but used in Slack's API, so the conversion happens in JSON
     String requestBody = calloutMock.request.getBody().replace('"short"', '"isShort"');
     SlackLoggerPlugin.NotificationDto slackNotification = (SlackLoggerPlugin.NotificationDto) System.JSON.deserialize(
