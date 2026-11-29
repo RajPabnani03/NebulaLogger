@@ -32,7 +32,7 @@ The API name of the Flow creating the log entry. Due to Salesforce limitations, 
 
 #### `loggingLevelName` → `String`
 
-Optionally specify a logging level - the default is &apos;DEBUG&apos;
+Defaults to ERROR when a fault message is provided, or DEBUG otherwise.
 
 #### `message` → `String`
 
