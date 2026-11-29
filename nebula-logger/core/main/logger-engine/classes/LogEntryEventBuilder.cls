@@ -455,7 +455,7 @@ global with sharing class LogEntryEventBuilder {
     );
     this.logEntryEvent.RecordJson__c = textCleaner.textValue;
     this.logEntryEvent.RecordJsonMasked__c = textCleaner.wasMasked;
-    this.logEntryEvent.RecordJsonTruncated__c = textCleaner.wasMasked;
+    this.logEntryEvent.RecordJsonTruncated__c = textCleaner.wasTruncated;
 
     if (record == null) {
       this.logEntryEvent.RecordSObjectClassification__c = 'Unknown';

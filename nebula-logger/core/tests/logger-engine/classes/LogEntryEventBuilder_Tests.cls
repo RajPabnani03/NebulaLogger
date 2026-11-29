@@ -580,8 +580,23 @@ private class LogEntryEventBuilder_Tests {
     builder.setRecord(account);
 
     System.Assert.isTrue(builder.getLogEntryEvent().RecordJsonMasked__c);
+    System.Assert.isFalse(builder.getLogEntryEvent().RecordJsonTruncated__c);
     System.Assert.areNotEqual(accountJson, builder.getLogEntryEvent().RecordJson__c);
     System.Assert.areEqual(expectedSanitizedAccountJson, builder.getLogEntryEvent().RecordJson__c);
+  }
+
+  @IsTest
+  static void it_should_flag_truncated_record_json_when_masking_is_disabled() {
+    LoggerSettings__c userSettings = getUserSettings();
+    userSettings.IsDataMaskingEnabled__c = false;
+    Integer fieldMaxLength = LogEntryEvent__e.RecordJson__c.getDescribe().getLength();
+    Schema.Account account = new Schema.Account(Description = 'A'.repeat(fieldMaxLength));
+
+    LogEntryEvent__e entry = new LogEntryEventBuilder(userSettings, System.LoggingLevel.INFO, true).setRecord(account).getLogEntryEvent();
+
+    System.Assert.isTrue(entry.RecordJsonTruncated__c);
+    System.Assert.isFalse(entry.RecordJsonMasked__c);
+    System.Assert.areEqual(System.JSON.serializePretty(account).left(fieldMaxLength), entry.RecordJson__c);
   }
 
   @IsTest
