@@ -42,6 +42,8 @@
               disabled={isDisabled}
               field-level-help={maxEventsToStreamHelp}
               label="Max Number of Events to Stream"
+              min="0"
+              max={eventStreamCeiling}
               onchange={handleMaxEventsStreamedChange}
               placeholder="Specify Max Events To Stream"
               type="number"
@@ -58,6 +60,7 @@
             <lightning-combobox
               data-id="loggingLevelFilter"
               disabled={isDisabled}
+              field-level-help="Filters events after delivery. Events below this level still count toward the stream limit and your org's event delivery allocation."
               label="Minimum Logging Level"
               onchange={handleFilterChange}
               options={loggingLevelOptions}

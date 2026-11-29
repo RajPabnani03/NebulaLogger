@@ -24,6 +24,20 @@ List&lt;String&gt;
 
 The instance of `List&lt;String&gt;`, containing the list of columns to be displayed in
 
+#### `getStreamDefaults()` → `Map<String, Object>`
+
+Returns the initial settings for the Log Entry Event Stream viewer.
+
+##### Return
+
+**Type**
+
+Map&lt;String, Object&gt;
+
+**Description**
+
+The initial delivery limit, the viewer's per-subscription ceiling, and the minimum logging level to display.
+
 #### `isEnabled()` → `Boolean`
 
 Indicates if the LWC `logEntryEventStream` has been enabled (default) or disabled

@@ -113,6 +113,17 @@ private class CMDT_LoggerParameter_Tests {
   }
 
   @IsTest
+  static void it_has_correct_records_for_log_entry_event_stream_defaults() {
+    LoggerParameter__mdt maxEvents = LoggerParameter__mdt.getInstance('LogEntryEventStreamMaxEvents');
+    LoggerParameter__mdt minLevel = LoggerParameter__mdt.getInstance('LogEntryEventStreamMinLoggingLevel');
+
+    System.Assert.isNotNull(maxEvents, 'Max events parameter is missing');
+    System.Assert.areEqual('500', maxEvents.Value__c);
+    System.Assert.isNotNull(minLevel, 'Minimum logging level parameter is missing');
+    System.Assert.isNull(minLevel.Value__c, 'The stream should initially display all logging levels');
+  }
+
+  @IsTest
   static void it_has_correct_record_for_normalize_scenario_data() {
     LoggerParameter__mdt bundledRecord = LoggerParameter__mdt.getInstance('NormalizeScenarioData');
 

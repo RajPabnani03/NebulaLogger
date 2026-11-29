@@ -757,6 +757,8 @@
         <members>LoggerParameter.IgnoredApexOrigins</members>
         <members>LoggerParameter.LogBatchPurgerDefaultBatchSize</members>
         <members>LoggerParameter.LogEntryEventStreamDisplayFields</members>
+        <members>LoggerParameter.LogEntryEventStreamMaxEvents</members>
+        <members>LoggerParameter.LogEntryEventStreamMinLoggingLevel</members>
         <members>LoggerParameter.NormalizeScenarioData</members>
         <members>LoggerParameter.NormalizeTagData</members>
         <members>LoggerParameter.PlatformCachePartitionName</members>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Log Entry Event Stream Max Events</label>
+    <protected>false</protected>
+    <values>
+        <field>Comments__c</field>
+        <value xsi:nil="true"/>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:type="xsd:string">Maximum number of platform events delivered per subscription before the Log Entry Event Stream viewer pauses, including events hidden by filters. Enter a whole number from 0 to 5000. Zero starts paused. The viewer caps higher values at 5000 and uses 500 when the setting is missing or invalid.</value>
+    </values>
+    <values>
+        <field>Value__c</field>
+        <value xsi:type="xsd:string">500</value>
+    </values>
+</CustomMetadata>
