@@ -3,7 +3,8 @@
  * See LICENSE file or go to https://github.com/jongpie/NebulaLogger for full license details.   *
  ************************************************************************************************/
 
-import { LightningElement } from 'lwc';
+import { LightningElement, wire } from 'lwc';
+import { EnclosingTabId, getTabInfo, setTabIcon, setTabLabel } from 'lightning/platformWorkspaceApi';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import { subscribe, unsubscribe } from 'lightning/empApi';
 import getSchemaForName from '@salesforce/apex/LoggerSObjectMetadata.getSchemaForName';
@@ -77,6 +78,23 @@ export default class LogEntryEventStream extends LightningElement {
 
   disconnectedCallback() {
     this.cancelSubscription();
+  }
+
+  @wire(EnclosingTabId)
+  async setWorkspaceTabPresentation(tabId) {
+    if (!tabId) {
+      return;
+    }
+    try {
+      const { pageReference } = await getTabInfo(tabId);
+      // The viewer can also be embedded on a Home page, which owns its own tab title.
+      if (pageReference?.type === 'standard__navItemPage' && pageReference.attributes?.apiName?.split('__').pop() === 'LogEntryEventStream') {
+        const label = 'Log Entry Event Stream';
+        await Promise.all([setTabLabel(tabId, label), setTabIcon(tabId, 'custom:custom27', { iconAlt: label })]);
+      }
+    } catch {
+      // The tab may have closed. Its presentation is independent of event delivery.
+    }
   }
 
   get title() {
