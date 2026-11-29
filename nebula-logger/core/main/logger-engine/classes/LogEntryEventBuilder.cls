@@ -1392,19 +1392,21 @@ global with sharing class LogEntryEventBuilder {
     public TextFieldValueCleaner(LoggerSettings__c settings, Schema.SObjectField textField, String originalTextValue) {
       this.textField = textField;
       this.isDataMaskingEnabled = settings.IsDataMaskingEnabled__c;
-      this.wasTruncated = String.isBlank(originalTextValue) ? false : originalTextValue.length() > textField.getDescribe().getLength();
 
       String cleanedValue = LoggerDataStore.truncateFieldValue(this.textField, originalTextValue);
+      Boolean truncated = cleanedValue?.length() != originalTextValue?.length();
       if (this.isDataMaskingEnabled) {
         String maskedValue = new DataMasker().mask(cleanedValue);
         this.wasMasked = cleanedValue != maskedValue;
         // Some data masking rules could increase the string length (like adding dashes to SSN: '444119999' --> 'XXX-XX-9999'),
         // so truncate again just to be sure that it will fit.
         cleanedValue = LoggerDataStore.truncateFieldValue(this.textField, maskedValue);
+        truncated = truncated || cleanedValue?.length() != maskedValue?.length();
       } else {
         this.wasMasked = false;
       }
 
+      this.wasTruncated = truncated;
       this.textValue = cleanedValue;
     }
   }

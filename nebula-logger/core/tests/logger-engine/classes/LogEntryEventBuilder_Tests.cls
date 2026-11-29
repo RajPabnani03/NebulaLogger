@@ -600,32 +600,24 @@ private class LogEntryEventBuilder_Tests {
   }
 
   @IsTest
-  static void it_should_properly_truncate_loooooong_record_json_when_data_mask_rule_is_applied() {
+  static void it_should_flag_record_json_that_only_exceeds_the_field_limit_after_masking() {
     LoggerSettings__c userSettings = getUserSettings();
     userSettings.IsDataMaskingEnabled__c = true;
     LogEntryDataMaskRule__mdt rule = getSocialSecurityNumberDataMaskRule();
     rule.IsEnabled__c = true;
     LoggerConfigurationSelector.mockLogEntryDataMaskRules.add(rule);
     Integer fieldMaxLength = LogEntryEvent__e.RecordJson__c.getDescribe().getLength();
-    String sensitiveStringThatWillBeExpandedByDataMasking =
-      'Here is my fake social 400119999. Since it doesn\'t have dashes or spaces, and the regex will add dashes, the resulting string would have been too long in previous releases. ' +
-      'A'.repeat(fieldMaxLength);
-    String expectedSanitizedString =
-      'Here is my fake social XXX-XX-9999. Since it doesn\'t have dashes or spaces, and the regex will add dashes, the resulting string would have been too long in previous releases. ' +
-      'A'.repeat(fieldMaxLength);
-    System.Assert.isTrue(
-      expectedSanitizedString.length() > sensitiveStringThatWillBeExpandedByDataMasking.length(),
-      'Test has started under the wrong conditions!'
-    );
-    Schema.Account account = new Schema.Account(Name = sensitiveStringThatWillBeExpandedByDataMasking);
-    String expectedSanitizedAccountJson = System.JSON.serializePretty(new Schema.Account(Name = expectedSanitizedString));
+    Schema.Account account = new Schema.Account(Name = '400119999');
+    account.Name += 'A'.repeat(fieldMaxLength - System.JSON.serializePretty(account).length());
+    String originalJson = System.JSON.serializePretty(account);
+    System.Assert.areEqual(fieldMaxLength, originalJson.length());
+    String expectedSanitizedAccountJson = originalJson.replace('400119999', 'XXX-XX-9999');
 
     LogEntryEventBuilder builder = new LogEntryEventBuilder(userSettings, System.LoggingLevel.INFO, true);
     builder.setRecord(account);
 
     System.Assert.isTrue(builder.getLogEntryEvent().RecordJsonMasked__c);
     System.Assert.isTrue(builder.getLogEntryEvent().RecordJsonTruncated__c);
-    System.Assert.areNotEqual(sensitiveStringThatWillBeExpandedByDataMasking, builder.getLogEntryEvent().RecordJson__c);
     System.Assert.areEqual(expectedSanitizedAccountJson.left(fieldMaxLength), builder.getLogEntryEvent().RecordJson__c);
     System.Assert.areEqual(fieldMaxLength, builder.getLogEntryEvent().RecordJson__c.length());
   }
