@@ -23,6 +23,25 @@ private class LogEntryEventStreamController_Tests {
   }
 
   @IsTest
+  static void it_should_use_existing_stream_defaults_without_parameters() {
+    Map<String, Object> defaults = LogEntryEventStreamController.getStreamDefaults();
+
+    System.Assert.areEqual(500, defaults.get('maxEventsToStream'));
+    System.Assert.isNull(defaults.get('minimumLoggingLevel'));
+  }
+
+  @IsTest
+  static void it_should_return_stream_defaults_from_logger_parameters() {
+    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'LogEntryEventStreamMaxEvents', Value__c = '2'));
+    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'LogEntryEventStreamMinLoggingLevel', Value__c = 'WARN'));
+
+    Map<String, Object> defaults = LogEntryEventStreamController.getStreamDefaults();
+
+    System.Assert.areEqual(2, defaults.get('maxEventsToStream'));
+    System.Assert.areEqual('WARN', defaults.get('minimumLoggingLevel'));
+  }
+
+  @IsTest
   static void it_should_return_list_of_fields_configured_in_logger_parameters() {
     String fields = '["Timestamp__c", "LoggedByUsername__c", "OriginLocation__c"]';
     LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = LogEntryEventStreamController.DISPLAY_FIELDS_PARAMETER_NAME, Value__c = fields));

@@ -4,6 +4,9 @@ import { jestMockPublish, subscribe, unsubscribe } from 'lightning/empApi';
 import getSchemaForName from '@salesforce/apex/LoggerSObjectMetadata.getSchemaForName';
 import isEnabled from '@salesforce/apex/LogEntryEventStreamController.isEnabled';
 import getDatatableDisplayFields from '@salesforce/apex/LogEntryEventStreamController.getDatatableDisplayFields';
+import getStreamDefaults from '@salesforce/apex/LogEntryEventStreamController.getStreamDefaults';
+
+jest.mock('@salesforce/apex/LogEntryEventStreamController.getStreamDefaults', () => ({ default: jest.fn() }), { virtual: true });
 
 const loggingLevels = {
   FINEST: 2,
@@ -131,10 +134,15 @@ async function publishPlatformEvent(namespace, mockLogEntryEvent) {
 }
 
 describe('LogEntryEventStream tests', () => {
-  afterEach(() => {
+  beforeEach(() => {
+    getStreamDefaults.mockResolvedValue({ maxEventsToStream: 500, minimumLoggingLevel: null });
+  });
+
+  afterEach(async () => {
     while (document.body.firstChild) {
       document.body.removeChild(document.body.firstChild);
     }
+    await flushPromises();
     jest.clearAllMocks();
   });
 
@@ -177,6 +185,72 @@ describe('LogEntryEventStream tests', () => {
         expect(eventStreamDiv.textContent).toBe(expectedStreamText);
       })
     );
+  });
+
+  it('starts with the default limit and all logging levels', async () => {
+    const element = await createStreamElement();
+
+    expect(element.shadowRoot.querySelector('lightning-input').value).toBe(500);
+    expect(element.shadowRoot.querySelector('[data-id="loggingLevelFilter"]').value).toBe('');
+    expect(element.shadowRoot.querySelector('[data-id="toggle-stream"]').selected).toBe(true);
+  });
+
+  it('counts filtered-out deliveries toward the configured limit and pauses on the final delivery', async () => {
+    getStreamDefaults.mockResolvedValueOnce({ maxEventsToStream: 2, minimumLoggingLevel: 'WARN' });
+    const element = await createStreamElement();
+    const levelFilter = element.shadowRoot.querySelector('[data-id="loggingLevelFilter"]');
+    const toggle = element.shadowRoot.querySelector('[data-id="toggle-stream"]');
+    expect(element.shadowRoot.querySelector('lightning-input').value).toBe(2);
+    expect(levelFilter.value).toBe(String(loggingLevels.WARN));
+
+    await publishPlatformEvent('', { ...mockLogEntryEventTemplate, LoggingLevel__c: 'WARN', LoggingLevelOrdinal__c: loggingLevels.WARN });
+    expect(toggle.selected).toBe(true);
+    await publishPlatformEvent('', { ...mockLogEntryEventTemplate, TransactionEntryNumber__c: 2 });
+    expect(toggle.selected).toBe(false);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(element.shadowRoot.querySelector('.event-stream .logging-level').textContent).toBe('WARN');
+    expect(element.shadowRoot.textContent).toContain('1 Matching Log Entry Events | 2 Total Streamed Events');
+
+    levelFilter.value = '';
+    levelFilter.dispatchEvent(new CustomEvent('change'));
+    await flushPromises();
+    expect(element.shadowRoot.textContent).toContain('2 Matching Log Entry Events | 2 Total Streamed Events');
+  });
+
+  it('unsubscribes when the limit is reached before the subscription promise settles', async () => {
+    getStreamDefaults.mockResolvedValueOnce({ maxEventsToStream: 1, minimumLoggingLevel: null });
+    let acknowledgeSubscription;
+    const pendingSubscription = new Promise(resolve => {
+      acknowledgeSubscription = resolve;
+    });
+    subscribe.mockReturnValueOnce(pendingSubscription);
+    const element = await createStreamElement();
+    const onDelivery = subscribe.mock.calls[0][2];
+    onDelivery({ data: { payload: mockLogEntryEventTemplate } });
+    const subscription = { id: 'pending-subscription' };
+    acknowledgeSubscription(subscription);
+    await flushPromises();
+
+    expect(element.shadowRoot.querySelector('[data-id="toggle-stream"]').selected).toBe(false);
+    expect(unsubscribe).toHaveBeenCalledWith(subscription);
+  });
+
+  it('starts paused at a configured limit of zero and allows a local limit override', async () => {
+    getStreamDefaults.mockResolvedValueOnce({ maxEventsToStream: 0, minimumLoggingLevel: null });
+    const element = await createStreamElement();
+    const toggle = element.shadowRoot.querySelector('[data-id="toggle-stream"]');
+    expect(toggle.selected).toBe(false);
+    expect(subscribe).not.toHaveBeenCalled();
+
+    const maxEvents = element.shadowRoot.querySelector('lightning-input');
+    maxEvents.value = '1';
+    maxEvents.dispatchEvent(new CustomEvent('change'));
+    toggle.click();
+    await flushPromises();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    await publishPlatformEvent('', mockLogEntryEventTemplate);
+    expect(toggle.selected).toBe(false);
+    expect(element.shadowRoot.textContent).toContain('1 Matching Log Entry Events | 1 Total Streamed Events');
   });
 
   it('toggles streaming when button clicked', async () => {
@@ -756,13 +830,6 @@ describe('LogEntryEventStream tests', () => {
         // Publish first event
         const mockLogEntryEvent1 = await generatePlatformEvent(namespace);
         await publishPlatformEvent(namespace, mockLogEntryEvent1);
-        await flushPromises();
-
-        // Publish second event - should auto-pause stream
-        const mockLogEntryEvent2 = await generatePlatformEvent(namespace);
-        const namespacePrefix = namespace ? namespace + '__' : '';
-        mockLogEntryEvent2[namespacePrefix + 'TransactionId__c'] = 'DEF-5678';
-        await publishPlatformEvent(namespace, mockLogEntryEvent2);
         await flushPromises();
 
         // Stream should be paused

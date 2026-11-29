@@ -9,6 +9,7 @@ import { subscribe, unsubscribe } from 'lightning/empApi';
 import getSchemaForName from '@salesforce/apex/LoggerSObjectMetadata.getSchemaForName';
 import isEnabled from '@salesforce/apex/LogEntryEventStreamController.isEnabled';
 import getDatatableDisplayFields from '@salesforce/apex/LogEntryEventStreamController.getDatatableDisplayFields';
+import getStreamDefaults from '@salesforce/apex/LogEntryEventStreamController.getStreamDefaults';
 export default class LogEntryEventStream extends LightningElement {
   unfilteredEvents = [];
 
@@ -49,24 +50,27 @@ export default class LogEntryEventStream extends LightningElement {
   originLocationFilter;
   scenarioFilter;
   maxEventsToDisplay = 50;
-  maxEventsToStream = 500;
+  maxEventsToStream;
 
   _logEntryEventSchema;
   _channel;
-  _subscription = {};
+  _subscription;
   // Count of events delivered since the stream was most recently started
   _currentEventsDelivered = 0;
   // Count of events delivered to the component since it's been loaded
   _totalEventsDelivered = 0;
 
   async connectedCallback() {
-    Promise.all([isEnabled(), getSchemaForName({ sobjectApiName: 'LogEntryEvent__e' }), getDatatableDisplayFields()])
-      .then(([isEnabledResult, getSchemaForNameResult, getTableViewFieldsResult]) => {
+    Promise.all([isEnabled(), getSchemaForName({ sobjectApiName: 'LogEntryEvent__e' }), getDatatableDisplayFields(), getStreamDefaults()])
+      .then(([isEnabledResult, getSchemaForNameResult, getTableViewFieldsResult, streamDefaults]) => {
         this.isEnabled = isEnabledResult;
         this._logEntryEventSchema = getSchemaForNameResult;
         this.tableViewDisplayFields = getTableViewFieldsResult;
+        this.maxEventsToStream = streamDefaults.maxEventsToStream;
+        const minimumLevel = streamDefaults.minimumLoggingLevel?.trim().toUpperCase();
+        this.loggingLevelFilter = this.loggingLevelOptions.find(option => option.label === minimumLevel)?.value ?? '';
 
-        if (this.isEnabled) {
+        if (this.isEnabled && this.isConnected && !this._subscription) {
           this._channel = '/event/' + this._logEntryEventSchema.apiName;
           this.createSubscription();
           this.loadDatatableColumns();
@@ -177,20 +181,22 @@ export default class LogEntryEventStream extends LightningElement {
     });
   }
 
-  async createSubscription() {
+  createSubscription() {
     this._currentEventsDelivered = 0;
-    this._subscription = await subscribe(this._channel, -1, event => {
-      if (!this.isStreamEnabled) {
-        return;
-      }
-
-      if (this._currentEventsDelivered >= this.maxEventsToStream) {
-        this.onToggleStream();
+    this.isStreamEnabled = this.maxEventsToStream > 0;
+    if (!this.isStreamEnabled) {
+      return;
+    }
+    const subscription = subscribe(this._channel, -1, event => {
+      if (subscription !== this._subscription) {
         return;
       }
 
       this._currentEventsDelivered++;
       this._totalEventsDelivered++;
+      if (this._currentEventsDelivered >= this.maxEventsToStream) {
+        this.onToggleStream();
+      }
 
       const logEntryEvent = JSON.parse(JSON.stringify(event.data.payload));
       let cleanedLogEntryEvent;
@@ -214,10 +220,15 @@ export default class LogEntryEventStream extends LightningElement {
       this.unfilteredEvents.unshift(cleanedLogEntryEvent);
       this._filterEvents();
     });
+    this._subscription = subscription;
   }
 
-  cancelSubscription() {
-    unsubscribe(this._subscription);
+  async cancelSubscription() {
+    const subscription = this._subscription;
+    this._subscription = undefined;
+    if (subscription) {
+      unsubscribe(await subscription);
+    }
   }
 
   handleFilterChange(event) {
@@ -227,6 +238,9 @@ export default class LogEntryEventStream extends LightningElement {
 
   handleMaxEventsStreamedChange(event) {
     this.maxEventsToStream = event.target.value;
+    if (this.isStreamEnabled && this._currentEventsDelivered >= this.maxEventsToStream) {
+      this.onToggleStream();
+    }
   }
 
   handleMaxEventsToDisplayChange(event) {

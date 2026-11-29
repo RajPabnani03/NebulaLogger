@@ -39,4 +39,16 @@ public with sharing class LogEntryEventStreamController {
   public static List<String> getDatatableDisplayFields() {
     return LoggerParameter.getStringList(DISPLAY_FIELDS_PARAMETER_NAME, DEFAULT_DISPLAY_FIELDS);
   }
+
+  /**
+   * @description Returns the initial settings for the Log Entry Event Stream viewer.
+   * @return The maximum number of delivered events per subscription and the minimum logging level to display.
+   */
+  @AuraEnabled
+  public static Map<String, Object> getStreamDefaults() {
+    return new Map<String, Object>{
+      'maxEventsToStream' => LoggerParameter.getInteger('LogEntryEventStreamMaxEvents', 500),
+      'minimumLoggingLevel' => LoggerParameter.getString('LogEntryEventStreamMinLoggingLevel', null)
+    };
+  }
 }

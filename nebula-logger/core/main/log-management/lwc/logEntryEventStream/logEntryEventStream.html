@@ -58,6 +58,7 @@
             <lightning-combobox
               data-id="loggingLevelFilter"
               disabled={isDisabled}
+              field-level-help="Filters events after delivery. Events below this level still count toward the stream limit and your org's event delivery allocation."
               label="Minimum Logging Level"
               onchange={handleFilterChange}
               options={loggingLevelOptions}
