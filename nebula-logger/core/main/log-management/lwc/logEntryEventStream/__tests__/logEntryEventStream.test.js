@@ -1,6 +1,7 @@
 import { createElement } from '@lwc/engine-dom';
 import LogEntryEventStream from 'c/logEntryEventStream';
 import { jestMockPublish, subscribe, unsubscribe } from 'lightning/empApi';
+import { EnclosingTabId, getTabInfo, setTabIcon, setTabLabel } from 'lightning/platformWorkspaceApi';
 import getSchemaForName from '@salesforce/apex/LoggerSObjectMetadata.getSchemaForName';
 import isEnabled from '@salesforce/apex/LogEntryEventStreamController.isEnabled';
 import getDatatableDisplayFields from '@salesforce/apex/LogEntryEventStreamController.getDatatableDisplayFields';
@@ -139,6 +140,28 @@ describe('LogEntryEventStream tests', () => {
   });
 
   const namespaces = ['', 'SomeNamespace'];
+
+  it.each(['LogEntryEventStream', 'SomeNamespace__LogEntryEventStream'])('labels the enclosing %s console tab', async apiName => {
+    getTabInfo.mockResolvedValueOnce({ pageReference: { type: 'standard__navItemPage', attributes: { apiName } } });
+    await createStreamElement();
+    EnclosingTabId.emit('viewer-tab');
+    await flushPromises();
+    expect(getTabInfo).toHaveBeenCalledWith('viewer-tab');
+    expect(setTabLabel).toHaveBeenCalledWith('viewer-tab', 'Log Entry Event Stream');
+    expect(setTabIcon).toHaveBeenCalledWith('viewer-tab', 'custom:custom27', { iconAlt: 'Log Entry Event Stream' });
+  });
+
+  it('preserves the Home tab presentation and skips Workspace API calls outside a console tab', async () => {
+    await createStreamElement();
+    EnclosingTabId.emit(null);
+    expect(getTabInfo).not.toHaveBeenCalled();
+    getTabInfo.mockResolvedValueOnce({ pageReference: { type: 'standard__namedPage', attributes: { pageName: 'home' } } });
+    EnclosingTabId.emit('home-tab');
+    await flushPromises();
+    expect(getTabInfo).toHaveBeenCalledWith('home-tab');
+    expect(setTabLabel).not.toHaveBeenCalled();
+    expect(setTabIcon).not.toHaveBeenCalled();
+  });
 
   it('shows warning when component is disabled', async () => {
     isEnabled.mockResolvedValue(false);
