@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The orb supplies Node and npm. Use the same local Salesforce CLI and plugins as CI.
+echo "Using Node $(node --version) and npm $(npm --version)"
+packages=()
+command -v java >/dev/null || packages+=(default-jre-headless)
+if ! command -v pwsh >/dev/null; then
+  # The npm pwsh shim bundles PowerShell 7.0, which cannot load modern Debian's ICU.
+  deb="$HOME/.cache/powershell_7.6.10-1.deb_amd64.deb"
+  mkdir -p "$HOME/.cache"
+  time curl --fail --silent --show-error --location --retry 2 \
+    "https://packages.microsoft.com/repos/microsoft-debian-bookworm-prod/pool/main/p/powershell/${deb##*/}" -o "$deb"
+  echo "81a5a944702b116ea74c88b01ba5f1f46b1cd7c42c36d85e1bae90de1230b4d1  $deb" | sha256sum --check
+  packages+=("$deb")
+fi
+if ((${#packages[@]})); then
+  echo 'Installing system tools for Apex analysis and build scripts'
+  time sudo apt-get update -qq
+  time sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${packages[@]}"
+fi
+
+# npm ci always rebuilds node_modules, even with a populated npm cache.
+stamp=node_modules/.orb-install-key
+key=$( { sha256sum package.json package-lock.json .npmrc; node --version; npm --version; } | sha256sum)
+if [[ ! -f $stamp || $(<"$stamp") != "$key" || ! -x node_modules/.bin/sf ]]; then
+  echo 'Installing locked npm dependencies and linking Salesforce plugins'
+  time npm ci --include=dev --no-audit --no-fund
+  time npm run sf:plugins:link:bummer
+  time npm run sf:plugins:link:dotenv
+  # Fetch the analyzer version pinned by the local Salesforce CLI rather than on first scan.
+  time node_modules/.bin/sf code-analyzer rules --rule-selector pmd:AvoidGlobalModifier --view table
+  printf '%s\n' "$key" > "$stamp"
+else
+  echo 'Reusing installed npm dependencies and Salesforce plugins'
+fi
+ln -sfn "$(command -v pwsh)" node_modules/.bin/pwsh

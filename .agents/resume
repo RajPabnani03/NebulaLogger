@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Local tooling is restored from the snapshot. No services or org login are required at wake.

@@ -5,6 +5,7 @@
 .sfdx/
 .vscode/
 .gus/
+.amp/portals/*
 docs/apex/Miscellaneous/
 temp/
 test-coverage/
