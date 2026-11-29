@@ -4226,8 +4226,17 @@ global with sharing class Logger {
   }
 
   private static LogEntryEventBuilder newSystemMessage(String message) {
+    return newSystemMessage(System.LoggingLevel.FINEST).setMessage(message);
+  }
+
+  /**
+   * @description Creates a framework diagnostic entry, using a fallback scenario only when the org requires one.
+   * @param loggingLevel The severity of the diagnostic
+   * @return The builder for the diagnostic entry
+   */
+  public static LogEntryEventBuilder newSystemMessage(System.LoggingLevel loggingLevel) {
     String entryScenario = LoggerParameter.REQUIRE_SCENARIO_USAGE && String.isBlank(currentEntryScenario) ? SYSTEM_MESSAGE_SCENARIO : currentEntryScenario;
-    return newEntry(System.LoggingLevel.FINEST, isEnabled(System.LoggingLevel.FINEST), entryScenario).setMessage(message);
+    return newEntry(loggingLevel, isEnabled(loggingLevel), entryScenario);
   }
 
   private static LogEntryEventBuilder newEntry(System.LoggingLevel loggingLevel, Boolean shouldSave, String entryScenario) {
