@@ -10,8 +10,6 @@
 @SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.ExcessivePublicCount')
 public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerable, System.Queueable, Database.AllowsCallouts {
   @TestVisible
-  private static final String ENDPOINT = LoggerParameter.getString('SlackEndpoint', null);
-  @TestVisible
   private static final String FIELD_SET_NAME = LoggerParameter.getString('SlackFieldSet', 'SlackLogNotificationFields');
   @TestVisible
   private static final Boolean IGNORE_NULL_FIELDS = true;
@@ -35,6 +33,17 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
 
   private List<Log__c> logs;
 
+  @TestVisible
+  private static Boolean isSandbox {
+    get {
+      if (isSandbox == null) {
+        isSandbox = [SELECT IsSandbox FROM Organization LIMIT 1].IsSandbox;
+      }
+      return isSandbox;
+    }
+    set;
+  }
+
   /**
    * @description Default constructor
    */
@@ -42,6 +51,7 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
   public SlackLoggerPlugin() {
   }
 
+  @TestVisible
   private SlackLoggerPlugin(List<Log__c> unsentLogs) {
     this();
     this.logs = unsentLogs;
@@ -53,7 +63,7 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
    * @param  context The instance of `LoggerTriggerableContext`, provided by the logging system
    */
   public void execute(LoggerPlugin__mdt configuration, LoggerTriggerableContext context) {
-    if (context.sobjectType != Schema.Log__c.SObjectType || String.isBlank(ENDPOINT)) {
+    if (context.sobjectType != Schema.Log__c.SObjectType || String.isBlank(getEndpoint())) {
       return;
     }
 
@@ -73,6 +83,11 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
    * @param queueableContext Context of the current queuable instance.
    */
   public void execute(System.QueueableContext queueableContext) {
+    String endpoint = getEndpoint();
+    if (String.isBlank(endpoint)) {
+      return;
+    }
+
     // Since this runs in an async context, requery the logs just in case any field values have changed
     this.requeryLogs();
     // TODO bulkify tags querying
@@ -92,7 +107,7 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
         continue;
       }
 
-      System.HttpRequest request = this.createSlackHttpRequest();
+      System.HttpRequest request = this.createSlackHttpRequest(endpoint);
       NotificationDto notification = new NotificationDto();
       notification.text = NOTIFICATION_TITLE;
       notification.attachments = new List<LogDto>{ this.convertLog(log) };
@@ -183,9 +198,14 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
     this.logs = (List<Log__c>) System.Database.query(query);
   }
 
-  private System.HttpRequest createSlackHttpRequest() {
+  private static String getEndpoint() {
+    String sandboxEndpoint = LoggerParameter.getString('SlackSandboxEndpoint', null);
+    return String.isNotBlank(sandboxEndpoint) && isSandbox ? sandboxEndpoint : LoggerParameter.getString('SlackEndpoint', null);
+  }
+
+  private System.HttpRequest createSlackHttpRequest(String endpoint) {
     System.HttpRequest request = new System.HttpRequest();
-    request.setEndpoint(ENDPOINT);
+    request.setEndpoint(endpoint);
     request.setMethod('POST');
     request.setHeader('Content-Type', 'application/json');
     if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
