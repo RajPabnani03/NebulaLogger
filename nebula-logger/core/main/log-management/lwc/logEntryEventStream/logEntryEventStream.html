@@ -42,6 +42,8 @@
               disabled={isDisabled}
               field-level-help={maxEventsToStreamHelp}
               label="Max Number of Events to Stream"
+              min="0"
+              max={eventStreamCeiling}
               onchange={handleMaxEventsStreamedChange}
               placeholder="Specify Max Events To Stream"
               type="number"

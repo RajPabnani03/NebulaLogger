@@ -9,6 +9,7 @@
  */
 @SuppressWarnings('PMD.ApexCRUDViolation, PMD.CyclomaticComplexity, PMD.ExcessivePublicCount')
 public with sharing class LogEntryEventStreamController {
+  private static final Integer EVENT_STREAM_CEILING = 5000;
   @TestVisible
   private static final String DISPLAY_FIELDS_PARAMETER_NAME = 'LogEntryEventStreamDisplayFields';
   @TestVisible
@@ -42,13 +43,27 @@ public with sharing class LogEntryEventStreamController {
 
   /**
    * @description Returns the initial settings for the Log Entry Event Stream viewer.
-   * @return The maximum number of delivered events per subscription and the minimum logging level to display.
+   * @return The initial delivery limit, the viewer's per-subscription ceiling, and the minimum logging level to display.
    */
   @AuraEnabled
   public static Map<String, Object> getStreamDefaults() {
     return new Map<String, Object>{
-      'maxEventsToStream' => LoggerParameter.getInteger('LogEntryEventStreamMaxEvents', 500),
+      'maxEventsToStream' => getConfiguredStreamLimit(),
+      'eventStreamCeiling' => EVENT_STREAM_CEILING,
       'minimumLoggingLevel' => LoggerParameter.getString('LogEntryEventStreamMinLoggingLevel', null)
     };
+  }
+
+  private static Integer getConfiguredStreamLimit() {
+    String value = LoggerParameter.getString('LogEntryEventStreamMaxEvents', '').trim();
+    if (!Pattern.matches('[0-9]+', value)) {
+      return 500;
+    }
+    try {
+      return Math.min(Integer.valueOf(value), EVENT_STREAM_CEILING);
+    } catch (TypeException ex) {
+      // A whole number too large for an Apex Integer also exceeds the viewer ceiling.
+      return EVENT_STREAM_CEILING;
+    }
   }
 }

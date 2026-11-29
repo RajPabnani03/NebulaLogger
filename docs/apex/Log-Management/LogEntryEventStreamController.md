@@ -36,7 +36,7 @@ Map&lt;String, Object&gt;
 
 **Description**
 
-The maximum number of delivered events per subscription and the minimum logging level to display.
+The initial delivery limit, the viewer's per-subscription ceiling, and the minimum logging level to display.
 
 #### `isEnabled()` → `Boolean`
 

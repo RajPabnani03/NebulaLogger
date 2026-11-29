@@ -51,6 +51,7 @@ export default class LogEntryEventStream extends LightningElement {
   scenarioFilter;
   maxEventsToDisplay = 50;
   maxEventsToStream;
+  eventStreamCeiling;
 
   _logEntryEventSchema;
   _channel;
@@ -67,6 +68,7 @@ export default class LogEntryEventStream extends LightningElement {
         this._logEntryEventSchema = getSchemaForNameResult;
         this.tableViewDisplayFields = getTableViewFieldsResult;
         this.maxEventsToStream = streamDefaults.maxEventsToStream;
+        this.eventStreamCeiling = streamDefaults.eventStreamCeiling;
         const minimumLevel = streamDefaults.minimumLoggingLevel?.trim().toUpperCase();
         this.loggingLevelFilter = this.loggingLevelOptions.find(option => option.label === minimumLevel)?.value ?? '';
 
@@ -119,7 +121,8 @@ export default class LogEntryEventStream extends LightningElement {
   get maxEventsToStreamHelp() {
     return (
       "Streaming platform events counts towards your org's daily allocation for Event Delivery." +
-      ' \n\nTo minimize usage of the daily allocation, this field controls the max number of LogEntryEvent__e records to deliver to your stream before the stream auto-pauses.' +
+      ' \n\nEnter a whole number from 0 to 5,000. Zero pauses the viewer. Higher values use the viewer ceiling, and invalid entries keep the current limit.' +
+      ' The stream pauses when it reaches the limit, including events hidden by filters.' +
       ' \n\nFor more information on platform event allocations, see https://developer.salesforce.com/docs/atlas.en-us.platform_events.meta/platform_events/platform_event_limits.htm'
     );
   }
@@ -129,7 +132,7 @@ export default class LogEntryEventStream extends LightningElement {
   }
 
   get isDisabled() {
-    return !this.isEnabled;
+    return !this.isEnabled || this.eventStreamCeiling === undefined;
   }
 
   get streamButtonVariant() {
@@ -237,7 +240,11 @@ export default class LogEntryEventStream extends LightningElement {
   }
 
   handleMaxEventsStreamedChange(event) {
-    this.maxEventsToStream = event.target.value;
+    const input = event.target;
+    if (/^[0-9]+$/.test(input.value)) {
+      this.maxEventsToStream = Math.min(Number(input.value), this.eventStreamCeiling);
+    }
+    input.value = this.maxEventsToStream;
     if (this.isStreamEnabled && this._currentEventsDelivered >= this.maxEventsToStream) {
       this.onToggleStream();
     }

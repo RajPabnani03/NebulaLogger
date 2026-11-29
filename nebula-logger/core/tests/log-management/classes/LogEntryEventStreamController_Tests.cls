@@ -27,6 +27,7 @@ private class LogEntryEventStreamController_Tests {
     Map<String, Object> defaults = LogEntryEventStreamController.getStreamDefaults();
 
     System.Assert.areEqual(500, defaults.get('maxEventsToStream'));
+    System.Assert.areEqual(5000, defaults.get('eventStreamCeiling'));
     System.Assert.isNull(defaults.get('minimumLoggingLevel'));
   }
 
@@ -39,6 +40,25 @@ private class LogEntryEventStreamController_Tests {
 
     System.Assert.areEqual(2, defaults.get('maxEventsToStream'));
     System.Assert.areEqual('WARN', defaults.get('minimumLoggingLevel'));
+  }
+
+  @IsTest
+  static void it_should_enforce_the_configured_stream_limit_range() {
+    Map<String, Integer> expectedLimits = new Map<String, Integer>{
+      '0' => 0,
+      ' 5000 ' => 5000,
+      '50000' => 5000,
+      '12345678901234567890' => 5000,
+      '-1' => 500,
+      '2.5' => 500,
+      'invalid' => 500,
+      ' ' => 500
+    };
+    for (String configuredValue : expectedLimits.keySet()) {
+      LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'LogEntryEventStreamMaxEvents', Value__c = configuredValue));
+
+      System.Assert.areEqual(expectedLimits.get(configuredValue), LogEntryEventStreamController.getStreamDefaults().get('maxEventsToStream'), configuredValue);
+    }
   }
 
   @IsTest
