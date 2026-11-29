@@ -5196,7 +5196,7 @@ Boolean
 
 #### `isSavingSuspended()` → `Boolean`
 
-Indicates if saving has been temporarily suspended for the current transaction
+Indicates if saving is suspended for the current transaction. Apex tests start with saving suspended when the `LoggerParameter.SuspendSavingInTests` custom metadata record is enabled.
 
 ##### Return
 
@@ -5960,7 +5960,7 @@ The new entry&apos;s instance of LogEntryEventBuilder
 
 #### `resumeSaving()` → `void`
 
-Resumes saving for the current transaction, used to reverse suspendSaving(). Any calls to saveLog() are ignored until saving is resumed.
+Enables saving for the current transaction after suspendSaving() or test-default suspension. Call saveLog() to save buffered entries.
 
 #### `saveLog()` → `void`
 

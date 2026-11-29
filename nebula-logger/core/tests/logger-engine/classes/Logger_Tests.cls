@@ -1387,6 +1387,34 @@ private class Logger_Tests {
   }
 
   @IsTest
+  static void it_should_buffer_test_entries_until_saving_is_resumed_when_configured() {
+    LoggerParameter.setMock(new LoggerParameter__mdt(DeveloperName = 'SuspendSavingInTests', Value__c = 'true'));
+    LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
+    System.Assert.isTrue(Logger.isSavingSuspended());
+
+    Logger.info('buffered during test');
+    Logger.saveLog();
+    System.Assert.areEqual(1, Logger.getBufferSize());
+    System.Assert.areEqual(0, LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().size());
+
+    Logger.resumeSaving();
+    System.Assert.isFalse(Logger.isSavingSuspended());
+    Logger.saveLog();
+    System.Assert.areEqual(0, Logger.getBufferSize());
+    System.Assert.areEqual(1, LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().size());
+  }
+
+  @IsTest
+  static void it_should_honor_resume_before_the_first_save_in_a_test() {
+    LoggerParameter.setMock(new LoggerParameter__mdt(DeveloperName = 'SuspendSavingInTests', Value__c = 'true'));
+    Logger.resumeSaving();
+
+    System.Assert.isFalse(Logger.isSavingSuspended());
+    Logger.suspendSaving();
+    System.Assert.isTrue(Logger.isSavingSuspended());
+  }
+
+  @IsTest
   static void it_should_suspend_saving() {
     LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
     System.Assert.areEqual(0, Logger.getBufferSize());

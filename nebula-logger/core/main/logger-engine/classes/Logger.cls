@@ -34,7 +34,15 @@ global with sharing class Logger {
   private static String parentLogTransactionId;
   @TestVisible
   private static Integer saveLogCallCount = 0;
-  private static Boolean suspendSaving = false;
+  private static Boolean suspendSaving {
+    get {
+      if (suspendSaving == null) {
+        suspendSaving = System.Test.isRunningTest() && LoggerParameter.getBoolean('SuspendSavingInTests', false);
+      }
+      return suspendSaving;
+    }
+    set;
+  }
   @TestVisible
   private static System.Quiddity transactionQuiddity = System.Request.getCurrent()?.getQuiddity() ?? System.Quiddity.UNDEFINED;
   private static String transactionScenario;
@@ -438,7 +446,8 @@ global with sharing class Logger {
   // Transaction control methods
 
   /**
-   * @description Indicates if saving has been temporarily suspended for the current transaction
+   * @description Indicates if saving is suspended for the current transaction. Apex tests start with saving suspended
+   *              when the `LoggerParameter.SuspendSavingInTests` custom metadata record is enabled.
    * @return Boolean
    */
   global static Boolean isSavingSuspended() {
@@ -454,8 +463,8 @@ global with sharing class Logger {
   }
 
   /**
-   * @description Resumes saving for the current transaction, used to reverse suspendSaving().
-   *   Any calls to saveLog() are ignored until saving is resumed.
+   * @description Enables saving for the current transaction after suspendSaving() or test-default suspension.
+   *              Call saveLog() to save buffered entries.
    */
   global static void resumeSaving() {
     suspendSaving = false;
