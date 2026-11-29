@@ -40,7 +40,7 @@ global with sharing class LogBatchPurgeScheduler implements System.Schedulable {
     Logger.setAsyncContext(schedulableContext);
     if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
       LogMessage logMessage = new LogMessage(SCHEDULER_SYSTEM_MESSAGE_TEMPLATE, schedulableContext);
-      Logger.info(logMessage);
+      Logger.newSystemMessage(System.LoggingLevel.INFO).setMessage(logMessage);
       Logger.saveLog();
     }
 

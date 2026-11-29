@@ -85,7 +85,7 @@ global with sharing class LogBatchPurger implements Database.Batchable<SObject>,
     this.currentSObjectType = input.sobjectType;
 
     if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
-      Logger.info('Nebula Logger - Starting LogBatchPurger job for SObject type: ' + this.currentSObjectType);
+      Logger.newSystemMessage(System.LoggingLevel.INFO).setMessage('Nebula Logger - Starting LogBatchPurger job for SObject type: ' + this.currentSObjectType);
     }
     Logger.saveLog();
 
@@ -123,7 +123,7 @@ global with sharing class LogBatchPurger implements Database.Batchable<SObject>,
       Logger.saveLog();
     } catch (System.Exception apexException) {
       if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
-        Logger.error('Nebula Logger - Error deleting logs', apexException);
+        Logger.newSystemMessage(System.LoggingLevel.ERROR).setExceptionDetails(apexException).setMessage('Nebula Logger - Error deleting logs');
       }
       Logger.saveLog();
       throw apexException;
@@ -147,15 +147,17 @@ global with sharing class LogBatchPurger implements Database.Batchable<SObject>,
     }
 
     if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
-      Logger.info(
-        new LogMessage(
-          'Nebula Logger - Finished LogBatchPurger job for {0}, {1} total log records processed',
-          this.currentSObjectType,
-          this.totalProcessedRecords
-        )
-      );
+      Logger.newSystemMessage(System.LoggingLevel.INFO)
+        .setMessage(
+          new LogMessage(
+            'Nebula Logger - Finished LogBatchPurger job for {0}, {1} total log records processed',
+            this.currentSObjectType,
+            this.totalProcessedRecords
+          )
+        );
       if (nextBatchJobId != null) {
-        Logger.info(new LogMessage('Nebula Logger - Starting a new instance of LogBatchPurger job, job ID is: {0}', nextBatchJobId));
+        Logger.newSystemMessage(System.LoggingLevel.INFO)
+          .setMessage(new LogMessage('Nebula Logger - Starting a new instance of LogBatchPurger job, job ID is: {0}', nextBatchJobId));
       }
       Logger.saveLog();
     }
@@ -281,7 +283,10 @@ global with sharing class LogBatchPurger implements Database.Batchable<SObject>,
       }
     } catch (TypeException ex) {
       if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
-        Logger.warn('Unknown Apex class ' + pluginConfiguration.BatchPurgerApexClass__c + ', skipping plugin execution', pluginConfiguration, ex);
+        Logger.newSystemMessage(System.LoggingLevel.WARN)
+          .setRecord(pluginConfiguration)
+          .setExceptionDetails(ex)
+          .setMessage('Unknown Apex class ' + pluginConfiguration.BatchPurgerApexClass__c + ', skipping plugin execution');
       }
     }
   }
@@ -307,7 +312,10 @@ global with sharing class LogBatchPurger implements Database.Batchable<SObject>,
       }
     } catch (TypeException ex) {
       if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
-        Logger.warn('Unknown Flow ' + pluginConfiguration.BatchPurgerFlowName__c + ', skipping plugin execution', pluginConfiguration, ex);
+        Logger.newSystemMessage(System.LoggingLevel.WARN)
+          .setRecord(pluginConfiguration)
+          .setExceptionDetails(ex)
+          .setMessage('Unknown Flow ' + pluginConfiguration.BatchPurgerFlowName__c + ', skipping plugin execution');
       }
     }
   }

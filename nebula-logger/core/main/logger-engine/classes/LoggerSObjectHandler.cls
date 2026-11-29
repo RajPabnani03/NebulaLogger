@@ -215,7 +215,10 @@ public without sharing abstract class LoggerSObjectHandler {
       }
     } catch (TypeException ex) {
       if (LoggerParameter.ENABLE_SYSTEM_MESSAGES) {
-        Logger.warn('Nebula Logger - Unknown Flow ' + configuration.SObjectHandlerFlowName__c + ', skipping plugin execution', configuration, ex);
+        Logger.newSystemMessage(System.LoggingLevel.WARN)
+          .setRecord(configuration)
+          .setExceptionDetails(ex)
+          .setMessage('Nebula Logger - Unknown Flow ' + configuration.SObjectHandlerFlowName__c + ', skipping plugin execution');
       }
     }
   }

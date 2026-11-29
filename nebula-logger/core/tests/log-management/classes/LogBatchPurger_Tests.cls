@@ -70,6 +70,10 @@ private class LogBatchPurger_Tests {
   @IsTest
   static void it_should_throw_an_exception_when_data_cannot_be_purged() {
     LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'EnableLoggerSystemMessages', Value__c = 'true'));
+    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'RequireScenarioUsage', Value__c = 'true'));
+    LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
+    Logger.getUserSettings().IsEnabled__c = true;
+    Logger.setScenario(null);
     LogBatchPurger batchJobInstance = new LogBatchPurger();
     batchJobInstance.currentSObjectType = Schema.Log__c.SObjectType;
     List<Log__c> nullLogsList = null;
@@ -83,6 +87,14 @@ private class LogBatchPurger_Tests {
     }
 
     System.Assert.isNotNull(thrownNullPointerException);
+    LogEntryEvent__e expectedError = new LogEntryEvent__e(
+      Message__c = 'Nebula Logger - Error deleting logs',
+      LoggingLevel__c = System.LoggingLevel.ERROR.name(),
+      EntryScenario__c = 'Nebula Logger',
+      ExceptionType__c = thrownNullPointerException.getTypeName()
+    );
+    System.Assert.areEqual(1, LoggerMockDataStore.getEventBus().getMatchingPublishedPlatformEvents(expectedError).size());
+    System.Assert.isNull(Logger.getScenario());
   }
 
   @IsTest

@@ -347,10 +347,14 @@ private class Logger_Tests {
   static void it_should_require_scenario_when_parameter_enabled() {
     LoggerParameter__mdt mockParameter = new LoggerParameter__mdt(DeveloperName = 'RequireScenarioUsage', Value__c = String.valueOf(true));
     LoggerParameter.setMock(mockParameter);
+    LoggerParameter.setMock(new LoggerParameter__mdt(DeveloperName = 'EnableLoggerSystemMessages', Value__c = 'true'));
     System.Assert.isTrue(LoggerParameter.REQUIRE_SCENARIO_USAGE);
     String nullScenario = null;
 
     Logger.setScenario(nullScenario);
+    System.Assert.areEqual(System.LoggingLevel.DEBUG, Logger.getLoggingLevel('unknown level'));
+    System.Assert.areEqual(1, Logger.getBufferSize(), 'Expected the diagnostic for the unknown level');
+    System.Assert.isNull(Logger.getScenario());
     Exception thrownException;
     try {
       Logger.info('Some message');
@@ -870,6 +874,7 @@ private class Logger_Tests {
     System.Assert.areEqual(1, matchingPublishedLogEntryEvents.size());
     LogEntryEvent__e matchingPublishedLogEntryEvent = matchingPublishedLogEntryEvents.get(0);
     System.Assert.areEqual(Database.BatchableContext.class.getName(), matchingPublishedLogEntryEvent.AsyncContextType__c);
+    System.Assert.isNull(matchingPublishedLogEntryEvent.EntryScenario__c, 'A scenario is optional');
     System.Assert.areEqual(expectedLogEntryEvent.LoggingLevel__c, matchingPublishedLogEntryEvent.LoggingLevel__c);
     System.Assert.areEqual(expectedLogEntryEvent.Message__c, matchingPublishedLogEntryEvent.Message__c);
     System.Assert.isNull(matchingPublishedLogEntryEvent.ExceptionMessage__c);
@@ -1074,6 +1079,9 @@ private class Logger_Tests {
     System.QueueableContext mockContext = new LoggerMockDataCreator.MockQueueableContext();
     LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
     LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'EnableLoggerSystemMessages', Value__c = 'true'));
+    LoggerTestConfigurator.setMock(new LoggerParameter__mdt(DeveloperName = 'RequireScenarioUsage', Value__c = 'true'));
+    String scenario = 'Order fulfilment';
+    Logger.setScenario(scenario);
     System.Assert.isTrue(LoggerParameter.ENABLE_SYSTEM_MESSAGES, 'System messages should be enabled');
     System.Assert.areEqual(0, Logger.getBufferSize());
     System.Assert.areEqual(0, LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().size());
@@ -1098,6 +1106,9 @@ private class Logger_Tests {
     System.Assert.areEqual(1, matchingPublishedLogEntryEvents.size());
     LogEntryEvent__e matchingPublishedLogEntryEvent = matchingPublishedLogEntryEvents.get(0);
     System.Assert.areEqual(System.QueueableContext.class.getName(), matchingPublishedLogEntryEvent.AsyncContextType__c);
+    System.Assert.areEqual(scenario, matchingPublishedLogEntryEvent.EntryScenario__c);
+    System.Assert.areEqual(scenario, matchingPublishedLogEntryEvent.TransactionScenario__c);
+    System.Assert.areEqual(scenario, Logger.getScenario());
     System.Assert.areEqual(expectedLogEntryEvent.LoggingLevel__c, matchingPublishedLogEntryEvent.LoggingLevel__c);
     System.Assert.areEqual(expectedLogEntryEvent.Message__c, matchingPublishedLogEntryEvent.Message__c);
     System.Assert.isNull(matchingPublishedLogEntryEvent.ExceptionMessage__c);
@@ -12650,6 +12661,8 @@ private class Logger_Tests {
     LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
     LoggerParameter.setMock(new LoggerParameter__mdt(DeveloperName = 'CallStatusApi', Value__c = System.JSON.serialize(true)));
     LoggerParameter.setMock(new LoggerParameter__mdt(DeveloperName = 'EnableLoggerSystemMessages', Value__c = System.JSON.serialize(true)));
+    LoggerParameter.setMock(new LoggerParameter__mdt(DeveloperName = 'RequireScenarioUsage', Value__c = System.JSON.serialize(true)));
+    Logger.setScenario(null);
     System.Assert.isTrue(LoggerParameter.CALL_STATUS_API);
     String mockErrorMessage = 'It broke! 😥';
     Integer errorStatusCode = 404;
@@ -12663,10 +12676,13 @@ private class Logger_Tests {
     Logger.StatusApiResponse returnedApiResponse = Logger.callStatusApi();
 
     System.Assert.isNull(returnedApiResponse);
+    System.Assert.isNull(Logger.getScenario());
     Logger.saveLog();
     System.Assert.areEqual(2, LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().size());
     LogEntryEvent__e logEntryEvent = (LogEntryEvent__e) LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().get(0);
     System.Assert.areEqual('Nebula Logger - Callout to api.status.salesforce.com failed', logEntryEvent.Message__c);
+    System.Assert.areEqual('Nebula Logger', logEntryEvent.EntryScenario__c);
+    System.Assert.isNull(logEntryEvent.TransactionScenario__c);
     System.Assert.areEqual('System.CalloutException', logEntryEvent.ExceptionType__c);
     Schema.Organization organization = LoggerEngineDataSelector.getInstance().getCachedOrganization();
     String expectedExceptionMessage =
