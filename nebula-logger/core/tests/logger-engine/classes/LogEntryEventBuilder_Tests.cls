@@ -1797,7 +1797,10 @@ private class LogEntryEventBuilder_Tests {
 
   @IsTest
   static void it_should_set_http_request_fields_when_request_is_populated() {
-    LogEntryEventBuilder builder = new LogEntryEventBuilder(getUserSettings(), System.LoggingLevel.INFO, true);
+    LoggerConfigurationSelector.mockLogEntryDataMaskRules.add(getEndpointKeyDataMaskRule());
+    LoggerSettings__c userSettings = getUserSettings();
+    userSettings.IsDataMaskingEnabled__c = true;
+    LogEntryEventBuilder builder = new LogEntryEventBuilder(userSettings, System.LoggingLevel.INFO, true);
     LogEntryEvent__e event = builder.getLogEntryEvent();
     System.Assert.isNull(event.HttpRequestBody__c);
     System.Assert.isNull(event.HttpRequestEndpoint__c);
@@ -1807,7 +1810,7 @@ private class LogEntryEventBuilder_Tests {
     System.HttpRequest request = new System.HttpRequest();
     request.setBody('Hello, world!');
     request.setCompressed(true);
-    request.setEndpoint('https://fake.salesforce.com/');
+    request.setEndpoint('https://maps.example.test/places?query=park');
     request.setMethod('GET');
 
     builder.setHttpRequestDetails(request);
@@ -1819,6 +1822,45 @@ private class LogEntryEventBuilder_Tests {
     System.Assert.isNull(event.HttpRequestHeaderKeys__c);
     System.Assert.isNull(event.HttpRequestHeaders__c);
     System.Assert.areEqual(request.getMethod(), event.HttpRequestMethod__c);
+  }
+
+  @IsTest
+  static void it_should_mask_matching_http_request_endpoint_keys_before_truncation() {
+    LoggerConfigurationSelector.mockLogEntryDataMaskRules.add(getEndpointKeyDataMaskRule());
+    LoggerSettings__c userSettings = getUserSettings();
+    userSettings.IsDataMaskingEnabled__c = true;
+    LogEntryEventBuilder builder = new LogEntryEventBuilder(userSettings, System.LoggingLevel.INFO, true);
+    Integer endpointLimit = Schema.LogEntryEvent__e.HttpRequestEndpoint__c.getDescribe().getLength();
+    Integer addressLimit = Schema.LogEntryEvent__e.HttpRequestEndpointAddress__c.getDescribe().getLength();
+    String baseUrl = 'https://maps.example.test/places?query=';
+    for (Integer fieldLimit : new List<Integer>{ endpointLimit, addressLimit }) {
+      // Only the first four characters of the fixed-width key fit inside this field.
+      String padding = 'a'.repeat(fieldLimit - baseUrl.length() - '&key=FAKE'.length());
+      String prefix = baseUrl + padding + '&key=';
+      String expectedEndpoint = prefix + '****&lang=en';
+      System.HttpRequest request = new System.HttpRequest();
+      request.setEndpoint(prefix + 'FAKE12345678&lang=en');
+
+      LogEntryEvent__e event = builder.setHttpRequestDetails(request).getLogEntryEvent();
+
+      System.Assert.areEqual(expectedEndpoint.left(endpointLimit), event.HttpRequestEndpoint__c);
+      System.Assert.areEqual(expectedEndpoint.left(addressLimit), event.HttpRequestEndpointAddress__c);
+    }
+  }
+
+  @IsTest
+  static void it_should_preserve_matching_http_request_endpoint_keys_when_masking_is_disabled() {
+    LoggerConfigurationSelector.mockLogEntryDataMaskRules.add(getEndpointKeyDataMaskRule());
+    LoggerSettings__c userSettings = getUserSettings();
+    userSettings.IsDataMaskingEnabled__c = false;
+    LogEntryEventBuilder builder = new LogEntryEventBuilder(userSettings, System.LoggingLevel.INFO, true);
+    System.HttpRequest request = new System.HttpRequest();
+    request.setEndpoint('https://maps.example.test/places?key=FAKE12345678&lang=en');
+
+    LogEntryEvent__e event = builder.setHttpRequestDetails(request).getLogEntryEvent();
+
+    System.Assert.areEqual(request.getEndpoint(), event.HttpRequestEndpoint__c);
+    System.Assert.areEqual(request.getEndpoint(), event.HttpRequestEndpointAddress__c);
   }
 
   @IsTest
@@ -3275,6 +3317,15 @@ private class LogEntryEventBuilder_Tests {
     String namespacePrefix = className.contains('.') ? className.substringBefore('.') : '';
 
     return namespacePrefix;
+  }
+
+  static LogEntryDataMaskRule__mdt getEndpointKeyDataMaskRule() {
+    return new LogEntryDataMaskRule__mdt(
+      DeveloperName = 'EndpointKey',
+      IsEnabled__c = true,
+      SensitiveDataRegEx__c = '([?&]key=)[A-Za-z0-9]{12}',
+      ReplacementRegEx__c = '$1****'
+    );
   }
 
   static LogEntryDataMaskRule__mdt getSocialSecurityNumberDataMaskRule() {
