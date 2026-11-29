@@ -782,6 +782,7 @@
         <members>LoggerParameter.StoreRestRequestHeaderValues</members>
         <members>LoggerParameter.StoreRestResponseHeaderValues</members>
         <members>LoggerParameter.StoreTransactionLimits</members>
+        <members>LoggerParameter.SuspendSavingInTests</members>
         <members>LoggerParameter.SystemDebugMessageFormat</members>
         <members>LoggerParameter.UseFirstSpecifiedScenario</members>
         <members>LoggerParameter.UsePlatformCache</members>

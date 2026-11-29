@@ -388,6 +388,17 @@ private class CMDT_LoggerParameter_Tests {
   }
 
   @IsTest
+  static void it_has_correct_record_for_suspend_saving_in_tests() {
+    LoggerParameter__mdt bundledRecord = LoggerParameter__mdt.getInstance('SuspendSavingInTests');
+
+    System.Assert.isNotNull(bundledRecord, 'Record is missing');
+    System.Assert.isNull(bundledRecord.Comments__c, 'Comments should be null/blank');
+    System.Assert.isNotNull(bundledRecord.Description__c, 'Description is missing');
+    System.Assert.areEqual('Suspend Saving in Tests', bundledRecord.Label);
+    System.Assert.areEqual('false', bundledRecord.Value__c);
+  }
+
+  @IsTest
   static void it_has_correct_record_for_system_debug_message_format() {
     LoggerParameter__mdt bundledRecord = LoggerParameter__mdt.getInstance('SystemDebugMessageFormat');
 
