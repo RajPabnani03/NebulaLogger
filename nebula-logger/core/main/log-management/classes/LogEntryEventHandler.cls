@@ -147,6 +147,10 @@ public without sharing class LogEntryEventHandler extends LoggerSObjectHandler {
       // The LogEntryEvent__e object stores a denormalized version of Log__c & LogEntry__c data
       // In case the list contains entries tied to multiple transactions, use the TRANSACTION_ID_TO_LOG map to create 1 Log__c per transaction ID
       if (TRANSACTION_ID_TO_LOG.containsKey(logEntryEvent.TransactionId__c)) {
+        Log__c cachedLog = TRANSACTION_ID_TO_LOG.get(logEntryEvent.TransactionId__c);
+        if (transactionIdToExistingOwnerId.containsKey(cachedLog.TransactionId__c)) {
+          cachedLog.OwnerId = transactionIdToExistingOwnerId.get(cachedLog.TransactionId__c);
+        }
         continue;
       }
 
