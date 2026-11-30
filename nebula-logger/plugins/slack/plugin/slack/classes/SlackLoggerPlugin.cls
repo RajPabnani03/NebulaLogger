@@ -135,7 +135,9 @@ public without sharing class SlackLoggerPlugin implements LoggerPlugin.Triggerab
   private void sendAsyncSlackNotifications() {
     List<Log__c> logsToSend = new List<Log__c>();
     for (Log__c log : this.logs) {
-      if (log.SendSlackNotification__c) {
+      // SlackNotificationDate__c is set after a notification is sent. The update that
+      // stamps the date re-fires this trigger, so skip logs that were already sent.
+      if (log.SendSlackNotification__c == true && log.SlackNotificationDate__c == null) {
         logsToSend.add(log);
       }
     }
