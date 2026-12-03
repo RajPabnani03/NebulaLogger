@@ -15,6 +15,7 @@
 global without sharing class CallableLogger implements System.Callable {
   // Names of arguments used for both input & output (depending on which action is called)
   private static final String ARGUMENT_EXCEPTION = 'exception';
+  private static final String ARGUMENT_FIELD_TO_VALUE = 'fieldToValue';
   private static final String ARGUMENT_LOG_ENTRY_EVENT_BUILDER = 'logEntryEventBuilder';
   private static final String ARGUMENT_LOGGING_LEVEL = 'loggingLevel';
   private static final String ARGUMENT_MESSAGE = 'message';
@@ -158,6 +159,9 @@ global without sharing class CallableLogger implements System.Callable {
       if (input.containsKey(ARGUMENT_RECORD_MAP)) {
         logEntryEventBuilder.setRecord((Map<Id, SObject>) input.get(ARGUMENT_RECORD_MAP));
       }
+      if (input.containsKey(ARGUMENT_FIELD_TO_VALUE)) {
+        logEntryEventBuilder.setFieldsByName((Map<String, Object>) input.get(ARGUMENT_FIELD_TO_VALUE));
+      }
       if (input.containsKey(ARGUMENT_TAGS)) {
         List<Object> tags = (List<Object>) input.get(ARGUMENT_TAGS);
         for (Object tag : tags) {
@@ -208,7 +212,7 @@ global without sharing class CallableLogger implements System.Callable {
     Map<String, Object> cleanedOmniStudioInputs = new Map<String, Object>();
     for (String inputName : originalInput.keySet()) {
       Object inputValue = originalInput.get(inputName);
-      if (inputValue instanceof Map<String, Object>) {
+      if (inputName != ARGUMENT_FIELD_TO_VALUE && inputValue instanceof Map<String, Object>) {
         cleanedOmniStudioInputs.put(inputName, inputValue);
       }
     }

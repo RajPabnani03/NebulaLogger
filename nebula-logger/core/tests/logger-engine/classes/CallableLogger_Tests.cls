@@ -395,6 +395,11 @@ private class CallableLogger_Tests {
       'message' => message,
       'omniProcessId' => TEST_OMNI_PROCESS_ID,
       'someKeyForSomeString' => 'some string that should not be logged',
+      'fieldToValue' => new Map<String, Object>{
+        Schema.LogEntryEvent__e.HttpRequestMethod__c.toString() => 'POST',
+        Schema.LogEntryEvent__e.HttpResponseStatusCode__c.toString() => 201,
+        'NoSuchEventField__c' => 'ignored'
+      },
       'firstStepInput' => firstStepInput,
       'secondStepInput' => secondStepInput
     };
@@ -410,6 +415,8 @@ private class CallableLogger_Tests {
     System.Assert.areEqual(Logger.getRequestId(), omnistudioOutput.get('requestId'));
     LogEntryEvent__e logEntryEvent = ((LogEntryEventBuilder) omnistudioOutput.get('logEntryEventBuilder')).getLogEntryEvent();
     System.Assert.areEqual(loggingLevelName, logEntryEvent.LoggingLevel__c);
+    System.Assert.areEqual('POST', logEntryEvent.HttpRequestMethod__c);
+    System.Assert.areEqual(201, logEntryEvent.HttpResponseStatusCode__c);
     System.Assert.areEqual(
       message +
         '\n\nOmniStudio Input:\n' +

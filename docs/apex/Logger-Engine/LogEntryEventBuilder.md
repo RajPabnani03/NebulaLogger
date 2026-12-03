@@ -621,6 +621,26 @@ LogEntryEventBuilder
 
 The same instance of `LogEntryEventBuilder`, useful for chaining methods
 
+#### `setFieldsByName(Map<String, Object> fieldNameToValue)` → `LogEntryEventBuilder`
+
+Sets log entry event fields by API name, ignoring unknown field names.
+
+##### Parameters
+
+| Param              | Description                      |
+| ------------------ | -------------------------------- |
+| `fieldNameToValue` | Field API names and their values |
+
+##### Return
+
+**Type**
+
+LogEntryEventBuilder
+
+**Description**
+
+The same builder for method chaining
+
 #### `setHttpRequestDetails(System.HttpRequest request)` → `LogEntryEventBuilder`
 
 Sets the log entry event&apos;s HTTP Request fields

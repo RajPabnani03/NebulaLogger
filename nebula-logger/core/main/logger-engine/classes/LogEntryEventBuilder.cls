@@ -82,6 +82,16 @@ global with sharing class LogEntryEventBuilder {
     set;
   }
 
+  private static final Map<String, Schema.SObjectField> LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD {
+    get {
+      if (LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD == null) {
+        LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD = Schema.LogEntryEvent__e.SObjectType.getDescribe().fields.getMap();
+      }
+      return LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD;
+    }
+    set;
+  }
+
   private static final TransactionLimits CACHED_TRANSACTION_LIMITS {
     get {
       if (CACHED_TRANSACTION_LIMITS == null) {
@@ -776,6 +786,26 @@ global with sharing class LogEntryEventBuilder {
     }
 
     return this.setField(new Map<Schema.SObjectField, Object>{ field => fieldValue });
+  }
+
+  /**
+   * @description Sets log entry event fields by API name, ignoring unknown field names.
+   * @param fieldNameToValue Field API names and their values
+   * @return The same builder for method chaining
+   */
+  public LogEntryEventBuilder setFieldsByName(Map<String, Object> fieldNameToValue) {
+    if (this.shouldSave() == false || fieldNameToValue == null || fieldNameToValue.isEmpty()) {
+      return this;
+    }
+
+    Map<Schema.SObjectField, Object> resolvedFields = new Map<Schema.SObjectField, Object>();
+    for (String fieldName : fieldNameToValue.keySet()) {
+      Schema.SObjectField field = LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD.get(fieldName);
+      if (field != null) {
+        resolvedFields.put(field, fieldNameToValue.get(fieldName));
+      }
+    }
+    return this.setField(resolvedFields);
   }
 
   /**

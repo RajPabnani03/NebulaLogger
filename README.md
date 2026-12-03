@@ -208,6 +208,8 @@ This results in a `Log__c` record with related `LogEntry__c` records.
 
 For OmniStudio builders, the included Apex class `CallableLogger` provides access to Nebula Logger's core features, directly in omniscripts and omni integration procedures. Simply use the `CallableLogger` class as a remote action within OmniStudio, and provide any inputs needed for the logging action. For more details (including what actions are available, and their required inputs), see [the section on the `CallableLogger` Apex class](https://github.com/jongpie/NebulaLogger/wiki/Dynamically-Call-Logger). For more details on logging in OmniStudio, [see the OmniStudio wiki page](https://github.com/jongpie/NebulaLogger/wiki/Logging-in-OmniStudio)
 
+To populate a custom `LogEntryEvent__e` field, pass a `fieldToValue` object as an additional input to `newEntry`. For example, if you added an `OrderNumber__c` text field to the event, use `{"fieldToValue": {"OrderNumber__c": "ORD-42"}}`. Unknown field names are ignored. To copy the value to a saved log entry, configure a custom field mapping from the event field to the destination field on `LogEntry__c`.
+
 ---
 
 ## Features for Apex Developers
