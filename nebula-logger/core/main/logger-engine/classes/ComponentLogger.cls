@@ -23,16 +23,6 @@ public inherited sharing class ComponentLogger {
     set;
   }
 
-  private static final Map<String, Schema.SObjectField> LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD {
-    get {
-      if (LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD == null) {
-        LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD = Schema.LogEntryEvent__e.SObjectType.getDescribe().fields.getMap();
-      }
-      return LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD;
-    }
-    set;
-  }
-
   static {
     LoggerStackTrace.ignoreOrigin(ComponentLogger.class);
     LoggerStackTrace.ignoreOrigin(LoggerStackTrace.SourceLanguage.JavaScript, LOGGER_COMPONENT_NAME);
@@ -67,9 +57,8 @@ public inherited sharing class ComponentLogger {
           continue;
         }
 
-        Map<Schema.SObjectField, Object> customFieldToFieldValue = getCustomFieldToFieldValue(componentLogEntry.fieldToValue);
         LogEntryEvent__e logEntryEvent = logEntryEventBuilder.setTimestamp(componentLogEntry.timestamp)
-          .setField(customFieldToFieldValue)
+          .setFieldsByName(componentLogEntry.fieldToValue)
           .addTags(componentLogEntry.tags)
           .getLogEntryEvent();
 
@@ -95,22 +84,6 @@ public inherited sharing class ComponentLogger {
       auraException.setMessage(errorMessage);
       throw auraException;
     }
-  }
-
-  private static Map<Schema.SObjectField, Object> getCustomFieldToFieldValue(Map<String, Object> fieldNameToValue) {
-    Map<Schema.SObjectField, Object> resolvedFieldToFieldValue = new Map<Schema.SObjectField, Object>();
-
-    if (fieldNameToValue == null || fieldNameToValue.isEmpty()) {
-      return resolvedFieldToFieldValue;
-    }
-
-    for (String fieldName : fieldNameToValue.keySet()) {
-      Schema.SObjectField field = LOG_ENTRY_EVENT_FIELD_NAME_TO_FIELD.get(fieldName);
-      if (field != null) {
-        resolvedFieldToFieldValue.put(field, fieldNameToValue.get(fieldName));
-      }
-    }
-    return resolvedFieldToFieldValue;
   }
 
   private static void setBrowserDetails(LogEntryEvent__e logEntryEvent, ComponentLogEntry componentLogEntry) {
