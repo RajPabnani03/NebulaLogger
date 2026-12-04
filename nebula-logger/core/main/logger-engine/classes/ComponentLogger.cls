@@ -60,6 +60,9 @@ public inherited sharing class ComponentLogger {
       Logger.SaveMethod saveMethod = Logger.getSaveMethod();
       for (ComponentLogEntry componentLogEntry : componentLogEntries) {
         Logger.setScenario(componentLogEntry.scenario);
+        if (String.isNotBlank(componentLogEntry.parentLogTransactionId)) {
+          Logger.setParentLogTransactionId(componentLogEntry.parentLogTransactionId);
+        }
         System.LoggingLevel entryLoggingLevel = Logger.getLoggingLevel(componentLogEntry.loggingLevel);
         LogEntryEventBuilder logEntryEventBuilder = Logger.newEntry(entryLoggingLevel, componentLogEntry.message);
 
@@ -338,6 +341,13 @@ public inherited sharing class ComponentLogger {
      */
     @AuraEnabled
     public ComponentStackTrace originStackTrace { get; set; }
+
+    /**
+     * @description The transaction ID of the parent log, used to relate the component's log to another log
+     *              (for example, the log of an Apex method that the component called)
+     */
+    @AuraEnabled
+    public String parentLogTransactionId { get; set; }
 
     /**
      * @description (Optional) The record ID to relate to the log entry

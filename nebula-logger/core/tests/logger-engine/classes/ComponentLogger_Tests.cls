@@ -430,6 +430,40 @@ private class ComponentLogger_Tests {
   }
 
   @IsTest
+  static void it_should_set_parent_log_transaction_id() {
+    LoggerStackTrace.ignoreOrigin(ComponentLogger_Tests.class);
+    LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
+    Logger.getUserSettings().LoggingLevel__c = System.LoggingLevel.FINEST.name();
+    ComponentLogger.ComponentLogEntry componentLogEntry = createMockComponentLogEntry();
+    componentLogEntry.parentLogTransactionId = 'some-parent-transaction-id';
+    System.Assert.isNull(Logger.getParentLogTransactionId());
+
+    String returnedTransactionId = ComponentLogger.saveComponentLogEntries(new List<ComponentLogger.ComponentLogEntry>{ componentLogEntry }, null);
+
+    System.Assert.areEqual(Logger.getTransactionId(), returnedTransactionId);
+    System.Assert.areEqual(componentLogEntry.parentLogTransactionId, Logger.getParentLogTransactionId());
+    System.Assert.areEqual(1, LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().size());
+    LogEntryEvent__e publishedLogEntryEvent = (LogEntryEvent__e) LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().get(0);
+    System.Assert.areEqual(componentLogEntry.parentLogTransactionId, publishedLogEntryEvent.ParentLogTransactionId__c);
+    System.Assert.areEqual(returnedTransactionId, publishedLogEntryEvent.TransactionId__c);
+  }
+
+  @IsTest
+  static void it_should_not_set_parent_log_transaction_id_when_blank() {
+    LoggerStackTrace.ignoreOrigin(ComponentLogger_Tests.class);
+    LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());
+    Logger.getUserSettings().LoggingLevel__c = System.LoggingLevel.FINEST.name();
+    ComponentLogger.ComponentLogEntry componentLogEntry = createMockComponentLogEntry();
+    componentLogEntry.parentLogTransactionId = ' ';
+
+    ComponentLogger.saveComponentLogEntries(new List<ComponentLogger.ComponentLogEntry>{ componentLogEntry }, null);
+
+    System.Assert.isNull(Logger.getParentLogTransactionId());
+    LogEntryEvent__e publishedLogEntryEvent = (LogEntryEvent__e) LoggerMockDataStore.getEventBus().getPublishedPlatformEvents().get(0);
+    System.Assert.isNull(publishedLogEntryEvent.ParentLogTransactionId__c);
+  }
+
+  @IsTest
   static void it_should_set_aura_javascript_origin_stack_trace_details() {
     LoggerStackTrace.ignoreOrigin(ComponentLogger_Tests.class);
     LoggerDataStore.setMock(LoggerMockDataStore.getEventBus());

@@ -492,6 +492,72 @@ export default class LoggerDemo extends LightningElement {
 }
 ```
 
+#### Relating Lightning Component Logs to Apex Logs
+
+When a component calls an Apex method, the component's log and the Apex method's log are saved in separate transactions. They can be related to each other (using `Log__c.ParentLog__c`), similar to [tracking related logs in batchable and queueable jobs](#track-related-logs-in-batchable-and-queuable-jobs).
+
+- `saveLog()` now returns a `Promise` that resolves the transaction ID of the saved log. You can also call `getTransactionId()` to get the transaction ID of the most recently saved log.
+- `setParentLogTransactionId(parentLogTransactionId)` relates any entries logged afterwards to a parent log. This is the JavaScript equivalent of the Apex method `Logger.setParentLogTransactionId()`.
+
+```javascript
+import { getLogger } from 'c/logger';
+import processOrder from '@salesforce/apex/OrderController.processOrder';
+
+export default class OrderProcessor extends LightningElement {
+  logger = getLogger();
+
+  async handleSubmit() {
+    // Component log first: pass its transaction ID to Apex, so the Apex log becomes a child of the component's log
+    this.logger.info('Submitting order');
+    const componentTransactionId = await this.logger.saveLog();
+    const result = await processOrder({ parentLogTransactionId: componentTransactionId });
+
+    // Apex log first: the Apex method returns Logger.getTransactionId(), so later component entries become children of the Apex log
+    this.logger.setParentLogTransactionId(result.apexTransactionId);
+    this.logger.info('Order processed');
+    this.logger.saveLog();
+  }
+}
+```
+
+```apex
+public with sharing class OrderController {
+  @AuraEnabled
+  public static OrderResult processOrder(String parentLogTransactionId) {
+    Logger.setParentLogTransactionId(parentLogTransactionId);
+    Logger.info('Processing order');
+    Logger.saveLog();
+
+    OrderResult result = new OrderResult();
+    result.apexTransactionId = Logger.getTransactionId();
+    return result;
+  }
+
+  public class OrderResult {
+    @AuraEnabled
+    public String apexTransactionId;
+  }
+}
+```
+
+#### Ignoring Shared Utility Components as the Origin
+
+If your org has a shared component that calls `logger` on behalf of other components (for example, a `c/myLoggingUtils` module), every log entry's origin would show that utility component. Similar to the Apex method `Logger.ignoreOrigin()`, you can call `ignoreOrigin()` so the component that called your utility is used as the origin instead.
+
+```javascript
+import { getLogger } from 'c/logger';
+
+const logger = getLogger();
+// Accepts the name with or without a namespace, e.g. 'c/myLoggingUtils' or 'myLoggingUtils'
+logger.ignoreOrigin('c/myLoggingUtils');
+
+export function logMessage(message) {
+  return logger.info(message);
+}
+```
+
+Ignored components apply to every `logger` instance on the page. Call `unignoreOrigin()` to stop ignoring a component.
+
 #### Example Aura Usage
 
 To use the logger component, it has to be added to your aura component's markup:

@@ -23,7 +23,56 @@ const FIREFOX_LWC_STACK_TRACE_WITHOUT_DEBUG_MODE = require('./data/stack-traces/
 // Chrome, Edge, and Firefox.
 describe('logger stack trace parsing tests', () => {
   afterEach(async () => {
+    LoggerStackTrace.getIgnoredOrigins().forEach(componentName => LoggerStackTrace.unignoreOrigin(componentName));
     jest.clearAllMocks();
+  });
+
+  const SALESFORCE_DOMAIN = 'https://example.lightning.force.com/abc123';
+  const createUtilityComponentStackTraceError = () => {
+    const error = new Error('custom error');
+    error.stack = [
+      'Error: custom error',
+      `    at Proxy.info (${SALESFORCE_DOMAIN}/modules/c/logger.js:10:5)`,
+      `    at Proxy.logMessage (${SALESFORCE_DOMAIN}/modules/c/myLoggingUtils.js:20:7)`,
+      `    at Proxy.handleClick (${SALESFORCE_DOMAIN}/modules/c/accountCard.js:30:9)`
+    ].join('\n');
+    return error;
+  };
+
+  it('uses the first non-logger component as the origin by default', async () => {
+    const originStackTrace = new LoggerStackTrace().parse(createUtilityComponentStackTraceError());
+
+    expect(originStackTrace.componentName).toEqual('c/myLoggingUtils');
+    expect(originStackTrace.functionName).toEqual('logMessage');
+    expect(originStackTrace.metadataType).toEqual('LightningComponentBundle');
+  });
+
+  it.each([['c/myLoggingUtils'], ['myLoggingUtils'], ['c/myLoggingUtils.js'], [' myLoggingUtils ']])('skips ignored origin "%s"', async componentName => {
+    LoggerStackTrace.ignoreOrigin(componentName);
+
+    const originStackTrace = new LoggerStackTrace().parse(createUtilityComponentStackTraceError());
+
+    expect(originStackTrace.componentName).toEqual('c/accountCard');
+    expect(originStackTrace.functionName).toEqual('handleClick');
+    expect(originStackTrace.metadataType).toEqual('LightningComponentBundle');
+    expect(originStackTrace.parsedStackTraceString).not.toContain('myLoggingUtils');
+  });
+
+  it('uses the ignored component again after it is unignored', async () => {
+    LoggerStackTrace.ignoreOrigin('c/myLoggingUtils');
+    expect(LoggerStackTrace.getIgnoredOrigins()).toEqual(['c/myLoggingUtils']);
+
+    LoggerStackTrace.unignoreOrigin('c/myLoggingUtils');
+    const originStackTrace = new LoggerStackTrace().parse(createUtilityComponentStackTraceError());
+
+    expect(LoggerStackTrace.getIgnoredOrigins()).toEqual([]);
+    expect(originStackTrace.componentName).toEqual('c/myLoggingUtils');
+  });
+
+  it.each([[undefined], [null], [''], ['   '], [123]])('ignores invalid component name "%s"', async componentName => {
+    LoggerStackTrace.ignoreOrigin(componentName);
+
+    expect(LoggerStackTrace.getIgnoredOrigins()).toEqual([]);
   });
 
   it('correctly handles undefined error', async () => {

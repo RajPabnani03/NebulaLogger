@@ -269,4 +269,90 @@ describe('LoggerService tests', () => {
       expect(saveComponentLogEntries).toHaveBeenCalled();
     });
   });
+
+  describe('related logs via transaction IDs', () => {
+    beforeEach(async () => {
+      getSettings.mockResolvedValue({ ...MOCK_GET_SETTINGS });
+      loggerService = new LoggerService();
+      await flushPromises();
+    });
+
+    it('resolves the saved transaction ID when saveLog() is called', async () => {
+      const mockTransactionId = 'some-transaction-id';
+      saveComponentLogEntries.mockResolvedValue(mockTransactionId);
+      expect(loggerService.getTransactionId()).toBeUndefined();
+      loggerService.info('test message');
+      await flushPromises();
+
+      const returnedTransactionId = await loggerService.saveLog();
+
+      expect(returnedTransactionId).toEqual(mockTransactionId);
+      expect(loggerService.getTransactionId()).toEqual(mockTransactionId);
+    });
+
+    it('resolves undefined when saveLog() is called with no entries to save', async () => {
+      const returnedTransactionId = await loggerService.saveLog();
+
+      expect(returnedTransactionId).toBeUndefined();
+      expect(saveComponentLogEntries).not.toHaveBeenCalled();
+    });
+
+    it('keeps the last saved transaction ID when a later saveLog() call has no entries', async () => {
+      const mockTransactionId = 'some-transaction-id';
+      saveComponentLogEntries.mockResolvedValue(mockTransactionId);
+      loggerService.info('test message');
+      await flushPromises();
+      await loggerService.saveLog();
+
+      const returnedTransactionId = await loggerService.saveLog();
+
+      expect(returnedTransactionId).toBeUndefined();
+      expect(loggerService.getTransactionId()).toEqual(mockTransactionId);
+    });
+
+    it('resolves each transaction ID when saveLog() is called multiple times without awaiting', async () => {
+      saveComponentLogEntries.mockResolvedValueOnce('first-transaction-id').mockResolvedValueOnce('second-transaction-id');
+      loggerService.info('first message');
+      await flushPromises();
+      const firstSavePromise = loggerService.saveLog();
+      loggerService.info('second message');
+      const secondSavePromise = loggerService.saveLog();
+
+      const transactionIds = await Promise.all([firstSavePromise, secondSavePromise]);
+
+      expect(transactionIds).toEqual(['first-transaction-id', 'second-transaction-id']);
+      expect(saveComponentLogEntries).toHaveBeenCalledTimes(2);
+      expect(loggerService.getTransactionId()).toEqual('second-transaction-id');
+    });
+
+    it('sets the parent log transaction ID on new entries and sends it to Apex', async () => {
+      const parentLogTransactionId = 'some-parent-transaction-id';
+      const entryBeforeParentIsSet = loggerService.info('entry before parent is set').getComponentLogEntry();
+
+      loggerService.setParentLogTransactionId(parentLogTransactionId);
+      const entryAfterParentIsSet = loggerService.info('entry after parent is set').getComponentLogEntry();
+      await flushPromises();
+      await loggerService.saveLog();
+
+      expect(loggerService.getParentLogTransactionId()).toEqual(parentLogTransactionId);
+      expect(entryBeforeParentIsSet.parentLogTransactionId).toBeFalsy();
+      expect(entryAfterParentIsSet.parentLogTransactionId).toEqual(parentLogTransactionId);
+      const savedComponentLogEntries = saveComponentLogEntries.mock.calls[0][0].componentLogEntries;
+      expect(savedComponentLogEntries[1].parentLogTransactionId).toEqual(parentLogTransactionId);
+    });
+
+    it('still saves later entries after a failed saveLog() call', async () => {
+      saveComponentLogEntries.mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce('some-transaction-id');
+      loggerService.info('first message');
+      await flushPromises();
+      await expect(loggerService.saveLog()).rejects.toThrow('Save failed');
+
+      loggerService.info('second message');
+      await flushPromises();
+      const returnedTransactionId = await loggerService.saveLog();
+
+      expect(returnedTransactionId).toEqual('some-transaction-id');
+      expect(saveComponentLogEntries).toHaveBeenCalledTimes(2);
+    });
+  });
 });

@@ -39,6 +39,57 @@ export default class Logger extends LightningElement {
   }
 
   /**
+   * @description Relates the logs saved by this logger to a parent log (via `Log__c.ParentLog__c`).
+   *              This is the JavaScript equivalent of the Apex method `Logger.setParentLogTransactionId()`, and applies to
+   *              any entries created after it's called. For example, an Apex method can return `Logger.getTransactionId()`,
+   *              and the component can then use that value so its log is related to the Apex method's log.
+   * @param  {String} parentLogTransactionId The transaction ID of the parent log
+   */
+  @api
+  setParentLogTransactionId(parentLogTransactionId) {
+    this.#loggerService.setParentLogTransactionId(parentLogTransactionId);
+  }
+
+  /**
+   * @description Returns the parent log's transaction ID that was set via `setParentLogTransactionId()`
+   * @return {String} The parent log's transaction ID
+   */
+  @api
+  getParentLogTransactionId() {
+    return this.#loggerService.getParentLogTransactionId();
+  }
+
+  /**
+   * @description Returns the transaction ID of the log most recently saved by this logger.
+   *              The value is `undefined` until `saveLog()` has successfully saved at least 1 entry.
+   *              Pass this value to Apex & call `Logger.setParentLogTransactionId()` to relate the Apex log to this component's log.
+   * @return {String} The transaction ID of the most recently saved log
+   */
+  @api
+  getTransactionId() {
+    return this.#loggerService.getTransactionId();
+  }
+
+  /**
+   * @description Ignores a component when determining the origin of log entries - this is the JavaScript equivalent of the
+   *              Apex method `Logger.ignoreOrigin()`, and is useful for shared utility components that call the logger on behalf of other components
+   * @param  {String} componentName The name of the component to ignore (e.g., `c/myLoggingUtils` or `myLoggingUtils`)
+   */
+  @api
+  ignoreOrigin(componentName) {
+    this.#loggerService.ignoreOrigin(componentName);
+  }
+
+  /**
+   * @description Stops ignoring a component that was previously ignored via `ignoreOrigin()`
+   * @param  {String} componentName The name of the component to stop ignoring
+   */
+  @api
+  unignoreOrigin(componentName) {
+    this.#loggerService.unignoreOrigin(componentName);
+  }
+
+  /**
    * @description Creates a new log entry with logging level == `LoggingLevel.ERROR`,
    *              automatically saves the log, and then throws the provided exception
    * @param {String} message The string to use to set the entry's message field
@@ -157,6 +208,7 @@ export default class Logger extends LightningElement {
    * @description Saves any entries in Logger's buffer, using the specified save method for only this call
    *              All subsequent calls to saveLog() will use the transaction save method
    * @param  {String} saveMethod The enum value of Logger.SaveMethod to use for this specific save action
+   * @return {Promise<String>} A Promise that resolves the transaction ID of the saved log, or `undefined` when there were no entries to save
    */
   @api
   async saveLog(saveMethodName) {

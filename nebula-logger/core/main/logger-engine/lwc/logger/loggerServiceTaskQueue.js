@@ -42,17 +42,31 @@ export default class LoggerServiceTaskQueue {
 
     this.#isProcessing = true;
 
-    /* eslint-disable no-await-in-loop */
-    while (this.#taskQueue.length > 0) {
-      const task = this.#taskQueue.shift();
-      task.output = task.actionFunction(...task.actionArguments);
-      if (task.output instanceof Promise) {
-        task.output = await task.output;
+    // If a task fails, the remaining tasks are still executed (so they aren't stuck in the queue),
+    // and then the first error is rethrown once the queue has been processed
+    let firstError;
+    try {
+      /* eslint-disable no-await-in-loop */
+      while (this.#taskQueue.length > 0) {
+        const task = this.#taskQueue.shift();
+        try {
+          task.output = task.actionFunction(...task.actionArguments);
+          if (task.output instanceof Promise) {
+            task.output = await task.output;
+          }
+        } catch (error) {
+          task.error = error;
+          firstError = firstError ?? error;
+        }
+        processedTasks.push(task);
       }
-      processedTasks.push(task);
+    } finally {
+      this.#isProcessing = false;
     }
 
-    this.#isProcessing = false;
+    if (firstError) {
+      throw firstError;
+    }
 
     return processedTasks;
   }
