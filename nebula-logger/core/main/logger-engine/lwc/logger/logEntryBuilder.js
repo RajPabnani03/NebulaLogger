@@ -13,6 +13,7 @@ class ComponentLogEntry {
   loggingLevel = null;
   message = null;
   originStackTrace = null;
+  parentLogTransactionId = null;
   record = null;
   recordId = null;
   scenario = null;
@@ -76,6 +77,16 @@ export default class LogEntryEventBuilder {
    */
   setScenario(scenario) {
     this.#componentLogEntry.scenario = scenario;
+    return this;
+  }
+
+  /**
+   * @description Sets the transaction ID of the parent log, used to relate the saved log to another log (via `Log__c.ParentLog__c`)
+   * @param  {String} parentLogTransactionId The transaction ID of the parent log (based on the Apex method `Logger.getTransactionId()`)
+   * @return {LogEntryBuilder} The same instance of `LogEntryBuilder`, useful for chaining methods
+   */
+  setParentLogTransactionId(parentLogTransactionId) {
+    this.#componentLogEntry.parentLogTransactionId = parentLogTransactionId;
     return this;
   }
 

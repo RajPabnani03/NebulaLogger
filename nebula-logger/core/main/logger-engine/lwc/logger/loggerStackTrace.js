@@ -150,7 +150,63 @@ class ErrorStackParser {
 The code below is specific to Nebula Logger - it leverages stacktrace.js plus some
 additional parsing logic to handle Salesforce-specific stack traces in LWC & Aura components
 */
+// Component names (such as shared logging utility components) to skip when determining the origin of a log entry.
+// This is shared by all instances of the logger on the page, similar to how Apex's Logger.ignoreOrigin() applies to the transaction
+const IGNORED_ORIGIN_COMPONENT_NAMES = new Set();
+const JS_FILE_NAME_SUFFIX = '.js';
+
+function normalizeComponentName(componentName) {
+  if (typeof componentName !== 'string') {
+    return undefined;
+  }
+  let normalizedComponentName = componentName.trim();
+  if (normalizedComponentName.endsWith(JS_FILE_NAME_SUFFIX)) {
+    normalizedComponentName = normalizedComponentName.substring(0, normalizedComponentName.length - JS_FILE_NAME_SUFFIX.length);
+  }
+  return normalizedComponentName || undefined;
+}
+
+function isIgnoredOrigin(stackTraceParticle) {
+  const componentName = stackTraceParticle.componentName;
+  if (!componentName || IGNORED_ORIGIN_COMPONENT_NAMES.size === 0) {
+    return false;
+  }
+  // Supports matching on the fully-qualified name (`c/myLoggingUtils`), or the name without a namespace (`myLoggingUtils`)
+  const unqualifiedComponentName = componentName.substring(componentName.lastIndexOf('/') + 1);
+  return IGNORED_ORIGIN_COMPONENT_NAMES.has(componentName) || IGNORED_ORIGIN_COMPONENT_NAMES.has(unqualifiedComponentName);
+}
+
 export default class LoggerStackTrace {
+  /**
+   * @description Ignores a component when determining the origin of a log entry - this is the JavaScript equivalent of
+   *              the Apex method `Logger.ignoreOrigin()`. This is useful for shared utility/wrapper components that call the logger
+   *              on behalf of other components. Any leading stack frames from ignored components are skipped,
+   *              so the first non-ignored component in the stack trace is used as the entry's origin.
+   * @param {String} componentName The name of the component to ignore, with or without a namespace (e.g., `c/myLoggingUtils` or `myLoggingUtils`)
+   */
+  static ignoreOrigin(componentName) {
+    const normalizedComponentName = normalizeComponentName(componentName);
+    if (normalizedComponentName) {
+      IGNORED_ORIGIN_COMPONENT_NAMES.add(normalizedComponentName);
+    }
+  }
+
+  /**
+   * @description Stops ignoring a component that was previously ignored via `ignoreOrigin()`
+   * @param {String} componentName The name of the component to stop ignoring
+   */
+  static unignoreOrigin(componentName) {
+    IGNORED_ORIGIN_COMPONENT_NAMES.delete(normalizeComponentName(componentName));
+  }
+
+  /**
+   * @description Returns the names of the components that are currently ignored when determining the origin of a log entry
+   * @return {String[]} The list of ignored component names
+   */
+  static getIgnoredOrigins() {
+    return [...IGNORED_ORIGIN_COMPONENT_NAMES];
+  }
+
   parse(originStackTraceError) {
     if (!originStackTraceError) {
       return this;
@@ -172,6 +228,9 @@ export default class LoggerStackTrace {
       currentStackTraceParticle.source = currentStackTraceParticle.source?.trim();
       if (currentStackTraceParticle.source) {
         this._cleanStackTraceParticle(currentStackTraceParticle);
+        if (!originStackTraceParticle && isIgnoredOrigin(currentStackTraceParticle)) {
+          return;
+        }
         originStackTraceParticle = originStackTraceParticle ?? currentStackTraceParticle;
         parsedStackTraceLines.push(currentStackTraceParticle.source);
       }
@@ -198,9 +257,8 @@ export default class LoggerStackTrace {
         stackTraceParticle.fileName.length
       );
     }
-    const jsFileNameSuffix = '.js';
-    if (stackTraceParticle.fileName?.endsWith(jsFileNameSuffix)) {
-      stackTraceParticle.componentName = stackTraceParticle.fileName.substring(0, stackTraceParticle.fileName.length - jsFileNameSuffix.length);
+    if (stackTraceParticle.fileName?.endsWith(JS_FILE_NAME_SUFFIX)) {
+      stackTraceParticle.componentName = stackTraceParticle.fileName.substring(0, stackTraceParticle.fileName.length - JS_FILE_NAME_SUFFIX.length);
     }
     const invalidFunctionNameSuffix = '/<';
     if (stackTraceParticle.functionName?.endsWith(invalidFunctionNameSuffix)) {

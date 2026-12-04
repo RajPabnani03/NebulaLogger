@@ -1,6 +1,7 @@
 import { createElement } from '@lwc/engine-dom';
 import FORM_FACTOR from '@salesforce/client/formFactor';
 import LoggerService, { BrowserContext } from '../loggerService';
+import LoggerStackTrace from '../loggerStackTrace';
 // Recommended import getLogger & deprecated import createLogger
 import { getLogger, createLogger } from 'c/logger';
 // Legacy markup-based approach
@@ -944,6 +945,36 @@ describe('logger tests', () => {
     expect(logEntry.recordId).toEqual('some_record_Id');
     expect(logEntry.tags).toEqual(['a tag', 'a second tag', 'a third tag']);
     expect(logEntry.timestamp).toBeTruthy();
+  });
+
+  it.each([[createLogger], [getLogger], [getMarkupLogger]])('relates logs using transaction IDs', async loggingFunction => {
+    getSettings.mockResolvedValue({ ...MOCK_GET_SETTINGS });
+    saveComponentLogEntries.mockResolvedValue('some-transaction-id');
+    const logger = await loggingFunction();
+    await flushPromises('Resolve async task queue');
+    const parentLogTransactionId = 'some-parent-transaction-id';
+
+    logger.setParentLogTransactionId(parentLogTransactionId);
+    logger.info('example INFO log entry');
+    await flushPromises();
+    const returnedTransactionId = await logger.saveLog();
+
+    expect(logger.getParentLogTransactionId()).toEqual(parentLogTransactionId);
+    expect(returnedTransactionId).toEqual('some-transaction-id');
+    expect(logger.getTransactionId()).toEqual('some-transaction-id');
+    expect(saveComponentLogEntries.mock.calls[0][0].componentLogEntries[0].parentLogTransactionId).toEqual(parentLogTransactionId);
+  });
+
+  it.each([[createLogger], [getLogger], [getMarkupLogger]])('supports ignoring origin components', async loggingFunction => {
+    getSettings.mockResolvedValue({ ...MOCK_GET_SETTINGS });
+    const logger = await loggingFunction();
+    await flushPromises('Resolve async task queue');
+
+    logger.ignoreOrigin('c/myLoggingUtils');
+    expect(LoggerStackTrace.getIgnoredOrigins()).toContain('c/myLoggingUtils');
+    logger.unignoreOrigin('c/myLoggingUtils');
+
+    expect(LoggerStackTrace.getIgnoredOrigins()).not.toContain('c/myLoggingUtils');
   });
 
   it.each([[createLogger], [getLogger], [getMarkupLogger]])('flushes buffer', async loggingFunction => {

@@ -7,6 +7,7 @@ import FORM_FACTOR from '@salesforce/client/formFactor';
 import { log as lightningLog } from 'lightning/logger';
 import LogEntryEventBuilder from './logEntryBuilder';
 import LoggerServiceTaskQueue from './loggerServiceTaskQueue';
+import LoggerStackTrace from './loggerStackTrace';
 import getSettings from '@salesforce/apex/ComponentLogger.getSettings';
 import saveComponentLogEntries from '@salesforce/apex/ComponentLogger.saveComponentLogEntries';
 
@@ -42,8 +43,10 @@ export default class LoggerService {
 
   #componentFieldToValue = {};
   #componentLogEntries = [];
+  #parentLogTransactionId;
   #settings;
   #scenario;
+  #transactionId;
   #taskQueue = new LoggerServiceTaskQueue();
 
   constructor() {
@@ -68,6 +71,50 @@ export default class LoggerService {
 
   setScenario(scenario) {
     this.#scenario = scenario;
+  }
+
+  /**
+   * @description Relates the logs saved by this logger to a parent log (via `Log__c.ParentLog__c`).
+   *              This is the JavaScript equivalent of the Apex method `Logger.setParentLogTransactionId()`, and applies to
+   *              any entries created after it's called. A common use case is relating a component's log to the log
+   *              of an Apex method it called - the Apex method can return `Logger.getTransactionId()` to the component.
+   * @param  {String} parentLogTransactionId The transaction ID of the parent log
+   */
+  setParentLogTransactionId(parentLogTransactionId) {
+    this.#parentLogTransactionId = parentLogTransactionId;
+  }
+
+  /**
+   * @description Returns the parent log's transaction ID that was set via `setParentLogTransactionId()`
+   * @return {String} The parent log's transaction ID
+   */
+  getParentLogTransactionId() {
+    return this.#parentLogTransactionId;
+  }
+
+  /**
+   * @description Returns the transaction ID of the log most recently saved by this logger.
+   *              The value is `undefined` until `saveLog()` has successfully saved at least 1 entry.
+   * @return {String} The transaction ID of the most recently saved log
+   */
+  getTransactionId() {
+    return this.#transactionId;
+  }
+
+  /**
+   * @description Ignores a component when determining the origin of log entries, similar to the Apex method `Logger.ignoreOrigin()`
+   * @param  {String} componentName The name of the component to ignore (e.g., `c/myLoggingUtils` or `myLoggingUtils`)
+   */
+  ignoreOrigin(componentName) {
+    LoggerStackTrace.ignoreOrigin(componentName);
+  }
+
+  /**
+   * @description Stops ignoring a component that was previously ignored via `ignoreOrigin()`
+   * @param  {String} componentName The name of the component to stop ignoring
+   */
+  unignoreOrigin(componentName) {
+    LoggerStackTrace.unignoreOrigin(componentName);
   }
 
   exception(message, exception, originStackTraceError) {
@@ -113,37 +160,56 @@ export default class LoggerService {
   }
 
   /**
-   * TODO in a future release, return save results from Apex,
-   * including the transaction ID so it can be used as the parent ID
-   * on subsequent saveLog() calls
+   * @description Saves any entries in the logger's buffer
+   * @param  {String} saveMethodName The enum value of Logger.SaveMethod to use for this specific save action
+   * @return {Promise<String>} A Promise that resolves the transaction ID of the saved log (based on the Apex method `Logger.getTransactionId()`),
+   *                           or `undefined` when there were no entries to save. The transaction ID can be passed to Apex
+   *                           and used with `Logger.setParentLogTransactionId()` to relate the Apex log to this component's log.
    */
   async saveLog(saveMethodName) {
+    let resolveTransactionId;
+    let rejectTransactionId;
+    const transactionIdPromise = new Promise((resolve, reject) => {
+      resolveTransactionId = resolve;
+      rejectTransactionId = reject;
+    });
+    // Callers that await saveLog() still receive any error - this only prevents unhandled rejections for callers that don't await
+    transactionIdPromise.catch(() => {});
+
     const saveLogTask = async providedSaveMethodName => {
       if (this.#componentLogEntries.length === 0) {
+        resolveTransactionId(undefined);
         return;
       }
 
       const logEntriesToSave = [...this.#componentLogEntries];
       this.flushBuffer();
-      providedSaveMethodName = providedSaveMethodName ?? this.#settings.defaultSaveMethodName;
       try {
-        await saveComponentLogEntries({
+        const transactionId = await saveComponentLogEntries({
           componentLogEntries: logEntriesToSave,
-          saveMethodName: providedSaveMethodName
+          saveMethodName: providedSaveMethodName ?? this.#settings.defaultSaveMethodName
         });
+        this.#transactionId = transactionId ?? this.#transactionId;
+        resolveTransactionId(transactionId);
       } catch (error) {
-        if (this.#settings.isConsoleLoggingEnabled === true) {
+        if (this.#settings?.isConsoleLoggingEnabled === true) {
           /* eslint-disable-next-line no-console */
           console.error(error);
           /* eslint-disable-next-line no-console */
-          console.error(this.#componentLogEntries);
+          console.error(logEntriesToSave);
         }
+        rejectTransactionId(error);
         throw error;
       }
     };
 
     this.#taskQueue.enqueueTask(saveLogTask, saveMethodName);
-    await this.#taskQueue.executeTasks();
+    try {
+      await this.#taskQueue.executeTasks();
+    } catch (error) {
+      // Any error from this save is surfaced via transactionIdPromise, so errors from other queued tasks are ignored here
+    }
+    return transactionIdPromise;
   }
 
   async _loadSettingsFromServer() {
@@ -177,7 +243,8 @@ export default class LoggerService {
     const logEntryBuilder = new LogEntryEventBuilder(loggingLevel, new BrowserContext())
       .parseStackTrace(originStackTraceError)
       .setMessage(message)
-      .setScenario(this.#scenario);
+      .setScenario(this.#scenario)
+      .setParentLogTransactionId(this.#parentLogTransactionId);
 
     const logEntry = logEntryBuilder.getComponentLogEntry();
     Object.assign(logEntry.fieldToValue, this.#componentFieldToValue);

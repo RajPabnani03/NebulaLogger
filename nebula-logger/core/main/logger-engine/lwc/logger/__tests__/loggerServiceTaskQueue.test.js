@@ -77,4 +77,24 @@ describe('logger task queue tests', () => {
     }, '');
     expect(actualCombinedOutput).toEqual(expectedCombinedOutput);
   });
+
+  it('executes remaining tasks after a task fails, then rethrows the error', async () => {
+    const taskQueue = new LoggerServiceTaskQueue();
+    const mockError = new Error('task failed');
+    const remainingTaskFunction = jest.fn(() => 'remaining task output');
+    taskQueue.enqueueTask(async () => {
+      throw mockError;
+    });
+    taskQueue.enqueueTask(remainingTaskFunction);
+
+    await expect(taskQueue.executeTasks()).rejects.toBe(mockError);
+    expect(remainingTaskFunction).toHaveBeenCalledTimes(1);
+
+    // The queue should still be usable after a failure
+    const laterTaskFunction = jest.fn(() => 'later task output');
+    taskQueue.enqueueTask(laterTaskFunction);
+    const processedTasks = await taskQueue.executeTasks();
+    expect(processedTasks.length).toEqual(1);
+    expect(processedTasks[0].output).toEqual('later task output');
+  });
 });
